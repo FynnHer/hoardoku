@@ -10,7 +10,7 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'p
 export async function openGameInBrowser() {
   const shots = process.argv[2];
   const root = path.resolve(import.meta.dirname, '..');
-  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+  const TYPES = { '.webp': 'image/webp', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 
   const server = http.createServer(async (req, res) => {
     const name = new URL(req.url, 'http://x').pathname.replace(/\/$/, '/index.html');

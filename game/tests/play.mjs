@@ -30,23 +30,23 @@ await page.locator('#sail').tap();
 await ready();
 const lesson = generateLevel({ size: 6, difficulty: 'easy', seed: 'FIRST177' });
 await shot('2-lesson');
-for (let i = 0; i < 6 && !(await page.locator('.cell[data-state="2"]').count()); i++) {
+for (let i = 0; i < 40 && (await page.locator('.cell[data-state="2"]').count()) < 2; i++) {
   const framed = await page.locator('.cell').evaluateAll((all) => all.findIndex((c) => c.classList.contains('focus')));
   assert(framed >= 0, 'the lesson shows where to tap');
   const place = (await page.locator('#message').textContent()).includes('Double tap');
   await (place ? dig : tap)(framed);
 }
-assert.equal(await page.locator('.cell[data-state="2"]').count(), 1, 'the lesson leads to a treasure');
+assert.equal(await page.locator('.cell[data-state="2"]').count(), 2, 'the lesson leads to two treasures');
+assert.match(await page.locator('#message').textContent(), /The rest is yours/);
 const spots = lesson.solution.map((c, r) => r * 6 + c);
 const first = await page.locator('.cell').evaluateAll((all) => all.findIndex((c) => c.dataset.state === '2'));
 const ruledOut = Math.floor(first / 6) * 6 + ((first % 6) + 3) % 6;
 await dig(ruledOut);
 assert.equal(await state(ruledOut), '1', 'a field that a treasure rules out cannot be dug');
-assert.equal(await page.locator('.cell[data-state="1"]').count() <= 4, true, 'no automatic marks');
 await page.goBack();
 await page.waitForSelector('#home:not([hidden])');
-assert(await page.locator('#continue').isVisible(), 'back leads to the start screen, and continue is offered');
-await page.locator('#continue').tap();
+assert.match(await page.locator('#sail').textContent(), /^Sail on/, 'the main button goes on with the map');
+await page.locator('#sail').tap();
 await ready();
 for (const a of spots) {
   if ((await state(a)) === '2') continue;
@@ -58,6 +58,8 @@ await shot('2b-lesson-won');
 await page.locator('#win-home').tap();
 await page.waitForSelector('#home:not([hidden])');
 await shot('1b-home');
+assert.match(await page.locator('#sail').textContent(), /Gull Rock 2\/5/, 'the voyage goes on');
+assert.equal(await page.locator('#stops button:not(:disabled)').count(), 2);
 
 const options = { size: 8, difficulty: 'medium', seed: 'PLAY1' };
 const level = generateLevel(options);
@@ -92,7 +94,15 @@ await page.locator('#undo').tap();
 for (let c = 0; c < 4; c++) assert.equal(await state(56 + c), '0', 'one undo takes back the swipe');
 
 await page.locator('#hint').tap();
-assert((await page.locator('#message').textContent()).length > 20, 'hint explains itself');
+const advice = await page.locator('#message').textContent();
+assert(advice.length > 20, 'hint explains itself');
+const framed = page.locator('.cell.focus');
+const paidFor = await framed.count();
+await page.reload();
+await page.locator('#continue').tap();
+await ready();
+assert.equal(await framed.count(), paidFor, 'a hint survives a reload');
+assert.equal(await page.locator('#message').textContent(), advice);
 await shot('4-hint');
 await page.locator('#hint').tap();
 
@@ -118,7 +128,7 @@ await page.waitForSelector('#win[open]');
 await page.waitForTimeout(1500);
 await shot('6-win');
 const bests = await page.evaluate(() => JSON.parse(localStorage.getItem('hoardoku.bests')));
-assert(bests['8-medium'] >= 20000, 'best time saved, with the hint penalty');
+assert(bests['8-medium'] >= 40000, 'best time saved, with the penalties for a hint and a wrong dig');
 
 // Next map, then lose it on purpose.
 await page.locator('#win-next').tap();
@@ -185,7 +195,7 @@ await context.addInitScript(() => {
 });
 await page.evaluate(() => {
   localStorage.setItem('test.lucky', '1');
-  localStorage.setItem('hoardoku.wins', '20');
+  localStorage.setItem('hoardoku.voyage', '{"done":40,"stars":{}}');
 });
 await page.reload();
 await page.locator('#sail').tap();

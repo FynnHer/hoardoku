@@ -9,15 +9,20 @@ function read(key, fallback) {
   }
 }
 
+let forgets = false;
+/** True when the browser blocks saving. The game still works, it just forgets. */
+export const cannotSave = () => forgets;
+
 function write(key, value) {
   try {
     localStorage.setItem(PREFIX + key, JSON.stringify(value));
+    forgets = false;
   } catch {
-    // Private mode or full storage: the game still works, it just forgets.
+    forgets = true;
   }
 }
 
-export const settings = { letters: false, performance: false, ...read('settings', {}) };
+export const settings = { letters: false, performance: false, digButton: false, look: 'cabin', ...read('settings', {}) };
 export const saveSettings = () => write('settings', settings);
 
 export const getChoice = () => read('choice', { size: 8, difficulty: 'easy' });
@@ -26,12 +31,15 @@ export const setChoice = (choice) => write('choice', choice);
 export const seenRules = () => read('seenRules', false);
 export const markRulesSeen = () => write('seenRules', true);
 
-/* Unfinished games, newest first. */
-const MAX_SAVES = 6;
+/* Unfinished games, newest first. Dailies and challenges outlive random maps. */
+const MAX_RANDOM_SAVES = 6;
+const MAX_LINKED_SAVES = 20;
+const isLinked = (s) => s.mode === 'daily' || s.mode === 'challenge';
 export const getSaves = () => read('saves', []);
 export const findSave = (code) => getSaves().find((s) => s.level.code === code);
 export function putSave(save) {
-  write('saves', [save, ...getSaves().filter((s) => s.level.code !== save.level.code)].slice(0, MAX_SAVES));
+  const room = { true: MAX_LINKED_SAVES, false: MAX_RANDOM_SAVES };
+  write('saves', [save, ...getSaves().filter((s) => s.level.code !== save.level.code)].filter((s) => room[isLinked(s)]-- > 0));
 }
 export function dropSave(code) {
   write('saves', getSaves().filter((s) => s.level.code !== code));
@@ -41,6 +49,14 @@ export function dropSave(code) {
 const MAX_PLAYED = 500;
 export const triesOf = (code) => read('played', []).filter((c) => c === code).length;
 export const addTry = (code) => write('played', [code, ...read('played', [])].slice(0, MAX_PLAYED));
+
+/* Only the first win of a level brings treasure home. */
+export function isFirstWin(code) {
+  const won = read('won', []);
+  if (won.includes(code)) return false;
+  write('won', [code, ...won].slice(0, MAX_PLAYED));
+  return true;
+}
 
 /* Best times: { "8-easy": 83500 } */
 export const getBests = () => read('bests', {});
@@ -60,11 +76,45 @@ export function recordWin(size, difficulty, timeMs, counts) {
   return { best: bests[key] ?? null, previous, isRecord };
 }
 
-/* The hoard: how many of each kind were brought home, and their total worth. */
-export const getHoard = () => ({ counts: {}, worth: 0, ...read('hoard', {}) });
-export function addToHoard(kinds, worth) {
+/* Maps solved without a wrong dig or a hint, in total and in a row. */
+export const getFlawless = () => ({ total: 0, run: 0, best: 0, ...read('flawless', {}) });
+export function recordFlawless(yes) {
+  const f = getFlawless();
+  f.run = yes ? f.run + 1 : 0;
+  f.total += yes ? 1 : 0;
+  f.best = Math.max(f.best, f.run);
+  write('flawless', f);
+  return f;
+}
+
+/* The voyage: how many of its maps are done, and the most stars earned on each. */
+export function getVoyage() {
+  // Players from before there was a voyage start where their experience puts them.
+  return read('voyage', null) ?? { done: Math.min(10, Math.floor(getWins() / 3) * 5), stars: {} };
+}
+export function recordVoyage(map, stars) {
+  const voyage = getVoyage();
+  voyage.done = Math.max(voyage.done, map + 1);
+  voyage.stars[map] = Math.max(voyage.stars[map] ?? 0, stars);
+  write('voyage', voyage);
+  return voyage;
+}
+
+/* The hoard: how many of each variant of each kind were brought home, and their total worth. */
+export function getHoard() {
+  const hoard = { counts: {}, worth: 0, ...read('hoard', {}) };
+  // Before there were variants, a count was one number.
+  for (const [kind, n] of Object.entries(hoard.counts)) if (typeof n === 'number') hoard.counts[kind] = [n];
+  return hoard;
+}
+/** finds: [[kind, variant], ...] */
+export function addToHoard(finds, worth) {
   const hoard = getHoard();
-  for (const kind of kinds) hoard.counts[kind] = (hoard.counts[kind] ?? 0) + 1;
+  for (const [kind, variant] of finds) {
+    const counts = (hoard.counts[kind] ??= []);
+    for (let v = 0; v <= variant; v++) counts[v] ??= 0;
+    counts[variant]++;
+  }
   hoard.worth += worth;
   write('hoard', hoard);
   return hoard;

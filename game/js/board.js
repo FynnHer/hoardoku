@@ -10,30 +10,35 @@ export const SKULL = 3;
 const SYMBOL = { [MARK]: 'cross', [CHEST]: 'chest', [SKULL]: 'wrong' };
 const STATE_NAME = ['unknown', 'marked empty', 'treasure', 'wrong dig'];
 
-/* Flat and far apart, and all dark enough for a white cross. */
+/* Flat, and at least 15 apart (CIELAB) for normal and for red-green colour-blind eyes. */
 const PALETTE = [
-  ['red', '#d8504c'],
-  ['yellow', '#e9b92f'],
-  ['dark blue', '#4a5f9e'],
-  ['green', '#6cbf5b'],
-  ['pink', '#f79cc0'],
-  ['light blue', '#5fb9ef'],
-  ['brown', '#9a6844'],
-  ['magenta', '#b8529f'],
-  ['orange', '#f0893a'],
-  ['teal', '#1f8f86'],
-  ['grey', '#8d99a3'],
-  ['violet', '#8f6fe0'],
+  ['red', '#e04058'],
+  ['yellow', '#ebc42f'],
+  ['dark blue', '#27519f'],
+  ['green', '#86dd7c'],
+  ['pink', '#f5b9b8'],
+  ['light blue', '#5eb3ea'],
+  ['brown', '#713418'],
+  ['magenta', '#9b447b'],
+  ['orange', '#ec8c3c'],
+  ['teal', '#17997a'],
+  ['grey', '#999cac'],
+  ['violet', '#8f6ade'],
   ['black', '#3b3a44'],
-  ['olive', '#94943a'],
+  ['olive', '#876a20'],
 ];
 
-const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-function colourGap(a, b) {
-  const x = rgb(PALETTE[a][1]);
-  const y = rgb(PALETTE[b][1]);
-  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
-}
+/* How the colours look with normal sight, without red cones and without green cones. */
+const EYES = [
+  [1, 0, 0, 0, 1, 0, 0, 0, 1],
+  [0.152, 1.053, -0.205, 0.115, 0.786, 0.099, -0.004, -0.048, 1.052],
+  [0.367, 0.861, -0.228, 0.28, 0.673, 0.047, -0.012, 0.043, 0.969],
+];
+const SEEN = PALETTE.map(([, hex]) => {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return EYES.map((m) => [0, 3, 6].map((r) => m[r] * rgb[0] + m[r + 1] * rgb[1] + m[r + 2] * rgb[2]));
+});
+const colourGap = (a, b) => Math.min(...EYES.map((_, e) => Math.hypot(...SEEN[a][e].map((v, i) => v - SEEN[b][e][i]))));
 
 /** Swaps colours until neighbouring regions look as different as possible. */
 function assignColours(size, regions) {
@@ -65,7 +70,7 @@ function assignColours(size, regions) {
 }
 
 /**
- * handlers: tap(cell), dig(cell) from the keyboard, stroke(cell, value, first) while dragging,
+ * handlers: tap(cell, isClick), dig(cell) from the keyboard, stroke(cell, value, first) while dragging,
  * strokeEnd(), stateOf(cell). treasureArt(cell) gives the
  * drawing of what was found there.
  */
@@ -95,7 +100,14 @@ export function createBoard(root, handlers) {
       cell.dataset.letter = String.fromCharCode(65 + colours[g]);
       return cell;
     });
-    root.replaceChildren(canvas, ...cells);
+    const rows = Array.from({ length: size }, (_, r) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.setAttribute('role', 'row');
+      row.append(...cells.slice(r * size, (r + 1) * size));
+      return row;
+    });
+    root.replaceChildren(canvas, ...rows);
     redraw();
     cells.forEach((_, a) => paint(a, EMPTY));
   }
@@ -153,7 +165,9 @@ export function createBoard(root, handlers) {
 
   /* Touch, mouse and pen */
 
-  let press = null;
+  const DRIFT = 10; // a finger may slip this far, in pixels, and still tap
+  const presses = new Map(); // two thumbs may tap at once, but only one finger swipes
+  let lastPointer = -Infinity;
 
   function cellAt(x, y) {
     const box = root.getBoundingClientRect();
@@ -163,15 +177,22 @@ export function createBoard(root, handlers) {
   }
 
   root.addEventListener('pointerdown', (e) => {
-    if (press || e.button > 0) return;
+    lastPointer = performance.now();
+    if (e.button > 0 || presses.size > 1) return;
     const cell = cellAt(e.clientX, e.clientY);
     if (cell < 0) return;
     root.setPointerCapture(e.pointerId);
-    press = { id: e.pointerId, start: cell, x: e.clientX, y: e.clientY, last: cell, value: null };
+    presses.set(e.pointerId, { start: cell, from: [e.clientX, e.clientY], x: e.clientX, y: e.clientY, last: cell, value: null });
   });
 
   root.addEventListener('pointermove', (e) => {
-    if (!press || e.pointerId !== press.id) return;
+    const press = presses.get(e.pointerId);
+    if (!press) return;
+    if (press.value === null) {
+      if (presses.size > 1) return;
+      const far = Math.hypot(e.clientX - press.from[0], e.clientY - press.from[1]);
+      if (far < Math.max(DRIFT, root.clientWidth / size / 3)) return;
+    }
     // Walk along the line so that a fast swipe does not skip cells.
     const steps = Math.ceil(Math.hypot(e.clientX - press.x, e.clientY - press.y) / 8);
     for (let i = 1; i <= steps; i++) {
@@ -189,16 +210,22 @@ export function createBoard(root, handlers) {
   });
 
   root.addEventListener('pointerup', (e) => {
-    if (!press || e.pointerId !== press.id) return;
-    const { start, value } = press;
-    press = null;
-    if (value === null) handlers.tap(start);
+    lastPointer = performance.now();
+    const press = presses.get(e.pointerId);
+    if (!presses.delete(e.pointerId)) return;
+    if (press.value === null) handlers.tap(press.start);
     else handlers.strokeEnd();
   });
 
-  root.addEventListener('pointercancel', () => {
-    if (press && press.value !== null) handlers.strokeEnd();
-    press = null;
+  root.addEventListener('pointercancel', (e) => {
+    if (presses.get(e.pointerId)?.value != null) handlers.strokeEnd();
+    presses.delete(e.pointerId);
+  });
+
+  // Screen readers and switch controls click without touching.
+  root.addEventListener('click', (e) => {
+    const a = cells.indexOf(e.target.closest('.cell'));
+    if (a >= 0 && performance.now() - lastPointer > 700) handlers.tap(a);
   });
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 

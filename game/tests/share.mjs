@@ -13,7 +13,7 @@ import { generateLevel, parseLevelCode } from '../js/generator.js';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const shots = process.argv[2];
 const root = path.resolve(import.meta.dirname, '..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const TYPES = { '.webp': 'image/webp', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
 
 // Served under /hoardoku/ because the real page lives under a project path too.
 const server = http.createServer(async (req, res) => {
@@ -52,8 +52,10 @@ async function player(name, options, timezoneId, now) {
     },
     // Reads the map from the screen, not from the generator.
     async map() {
-      await page.waitForSelector('#cover', { state: 'hidden', timeout: 60000 });
+      // The first map opens with the rules on top, and stays covered until they are closed.
+      await page.waitForFunction(() => document.querySelector('#rules').open || document.querySelector('#cover').hidden, null, { timeout: 60000 });
       if (await page.locator('#rules[open]').count()) await page.locator('#rules .primary').tap();
+      await page.waitForSelector('#cover', { state: 'hidden' });
       return page.locator('.cell').evaluateAll((cells) => cells.map((c) => c.getAttribute('aria-label') + getComputedStyle(c).backgroundColor));
     },
     async solve({ size, solution }) {

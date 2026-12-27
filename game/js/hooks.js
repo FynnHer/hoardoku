@@ -50,7 +50,7 @@ function announce(listeners, result) {
  * gem, goblet, pearl, relic, bell). In performance mode, when <html> has the
  * attribute data-performance, it carries nothing.
  *
- * tap (any button), start { size, difficulty }, mark, unmark, treasure,
+ * tap (any button), start { size, difficulty, special }, clear, rank, record, unlock (all three right after win), mark, unmark, treasure,
  * region { done, total }, mistake { livesLeft }, undo, hint, win { timeMs },
  * loss, pause, resume, home, blocked (a field that a found treasure rules out), secret. One touch can cause several, in that order.
  */

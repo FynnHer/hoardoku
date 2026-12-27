@@ -1,25 +1,21 @@
 /** Gets levels from a background worker, one of them ahead of time. */
-import { formatLevelCode, generateLevel, randomSeed } from './generator.js';
+import { chooseLevel } from './choose.js';
+import { generateLevel } from './generator.js';
 
 let worker = null;
-let job = null; // { code, promise } being generated right now
-let ready = null; // finished level waiting to be played
+let planned = null; // { size, difficulty, promise, done }: the next random level
 
-function stop() {
-  worker?.terminate();
-  worker = null;
-  job = null;
-}
-
+/** Options with a seed give that exact level, without one a good random level. */
 function run(options) {
-  const code = formatLevelCode(options);
-  if (job?.code === code) return job.promise;
-  stop();
-  const promise = new Promise((resolve) => {
-    const onThisThread = () => {
-      stop();
-      setTimeout(() => resolve(generateLevel(options)), 50);
+  worker?.terminate(); // only one at a time, phones are slow enough
+  if (planned && !planned.done) planned = null;
+  return new Promise((resolve) => {
+    const finish = (level) => {
+      worker?.terminate();
+      worker = null;
+      resolve(level);
     };
+    const onThisThread = () => setTimeout(() => finish(options.seed ? generateLevel(options) : chooseLevel(options)), 50);
     try {
       worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
     } catch {
@@ -27,39 +23,29 @@ function run(options) {
       return;
     }
     worker.onerror = onThisThread;
-    worker.onmessage = ({ data }) => {
-      stop();
-      resolve(data);
-    };
+    worker.onmessage = ({ data }) => finish(data);
     worker.postMessage(options);
   });
-  job = { code, promise };
-  return promise;
 }
 
-export async function getLevel(options) {
-  if (ready?.code === formatLevelCode(options)) return ready;
-  return run(options);
-}
+export const getLevel = ({ size, difficulty, seed }) => run({ size, difficulty, seed });
 
-let planned = null;
+const fits = (size, difficulty) => planned?.size === size && planned.difficulty === difficulty;
 
 /** Starts making the next random level of this kind, so it opens at once. */
 export function prepareNext(size, difficulty) {
-  if (planned?.size === size && planned.difficulty === difficulty) return;
-  const plan = { size, difficulty, seed: randomSeed() };
+  if (fits(size, difficulty)) return;
+  const promise = run({ size, difficulty });
+  const plan = { size, difficulty, promise, done: false };
   planned = plan;
-  run(plan).then((level) => {
-    if (planned === plan) ready = level;
-  });
+  promise.then(() => { plan.done = true; });
 }
 
-/** Options for a random level: the prepared one if it fits. */
+/** A random level: the prepared one if it fits. */
 export function takeNext(size, difficulty) {
-  const plan =
-    planned?.size === size && planned.difficulty === difficulty
-      ? planned
-      : { size, difficulty, seed: randomSeed() };
-  planned = null;
-  return plan;
+  prepareNext(size, difficulty);
+  const { promise } = planned;
+  // Still being made: keep the plan until it is finished, so that nothing stops it.
+  promise.then(() => { if (planned?.promise === promise) planned = null; });
+  return promise;
 }

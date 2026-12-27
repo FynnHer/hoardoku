@@ -34,7 +34,7 @@ for (const [width, height] of SCREENS) {
     if (out.length) console.log(`  ${tab} at ${name} spills: ${out}`), (process.exitCode = 1);
     await shot(`10-${name}-${tab}`);
   }
-  await page.locator('#continue').click();
+  await page.locator('#sail').click();
   await ready();
   const out = await spill();
   const board = await page.locator('#board').boundingBox();
