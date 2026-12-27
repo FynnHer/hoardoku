@@ -40,7 +40,7 @@ export function once(what) {
 }
 
 /* The map on screen, to come back to after a reload within the hour. */
-export const setOpenMap = (code) => write('open', code && { code, at: Date.now() });
+export const setOpenMap = (key) => write('open', key && { code: key, at: Date.now() });
 export function getOpenMap() {
   const open = read('open', null);
   return open && Date.now() - open.at < 3_600_000 ? open.code : null;
@@ -49,15 +49,17 @@ export function getOpenMap() {
 /* Unfinished games, newest first. Dailies, challenges and the voyage outlive random maps. */
 const MAX_RANDOM_SAVES = 6;
 const MAX_LINKED_SAVES = 20;
+/* A map in ultra hard mode is a game of its own, next to the same map with crosses. */
+export const saveKey = ({ level, blind }) => level.code + (blind ? '!' : '');
 const isLinked = (s) => s.mode === 'daily' || s.mode === 'challenge' || s.stage !== undefined;
 export const getSaves = () => read('saves', []);
-export const findSave = (code) => getSaves().find((s) => s.level.code === code);
+export const findSave = (key) => getSaves().find((s) => saveKey(s) === key);
 export function putSave(save) {
   const room = { true: MAX_LINKED_SAVES, false: MAX_RANDOM_SAVES };
-  write('saves', [save, ...getSaves().filter((s) => s.level.code !== save.level.code)].filter((s) => room[isLinked(s)]-- > 0));
+  write('saves', [save, ...getSaves().filter((s) => saveKey(s) !== saveKey(save))].filter((s) => room[isLinked(s)]-- > 0));
 }
-export function dropSave(code) {
-  write('saves', getSaves().filter((s) => s.level.code !== code));
+export function dropSave(key) {
+  write('saves', getSaves().filter((s) => saveKey(s) !== key));
 }
 
 /* How often a level was finished or lost, so replays do not set records. */
@@ -73,15 +75,16 @@ export function isFirstWin(code) {
   return true;
 }
 
-/* Best times: { "8-easy": 83500 } */
+/* Best times: { "8-easy": 83500, "8-easy-blind": 91200 }. blind is ultra hard mode, without crosses. */
+export const kindKey = ({ size, difficulty, blind }) => `${size}-${difficulty}${blind ? '-blind' : ''}`;
 export const getBests = () => read('bests', {});
 export const getWins = () => read('wins', 0);
 
 /** Records a win. Returns { best, previous, isRecord }. */
-export function recordWin(size, difficulty, timeMs, counts) {
+export function recordWin(kind, timeMs, counts) {
   write('wins', getWins() + 1);
   const bests = getBests();
-  const key = `${size}-${difficulty}`;
+  const key = kindKey(kind);
   const previous = bests[key] ?? null;
   const isRecord = counts && (previous === null || timeMs < previous);
   if (isRecord) {

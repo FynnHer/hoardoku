@@ -426,6 +426,7 @@ input { -webkit-user-select: text; user-select: text; }
 [data-special='giant'] .badge { background: linear-gradient(#b9d3c4, #6f9d8a); }
 [data-special='cursed'] { --lamp: rgb(170 80 220 / .42); }
 [data-special='cursed'] .badge { background: linear-gradient(#7d3f97, #4c2061); color: #f7e4ff; }
+[data-special='blind'] .badge { background: linear-gradient(#a32b38, #6b1620); color: #fff0dc; }
 .tools { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tools button[aria-pressed='true'] { background: linear-gradient(#f6cd74, #cf942c); color: var(--paper-ink); }
 
@@ -589,6 +590,10 @@ input { -webkit-user-select: text; user-select: text; }
 /* Holding a field: a ring fills until it digs */
 .cell.holding::before { content: ''; position: absolute; inset: 2%; z-index: 2; border-radius: 50%; border: 4px solid #fff6dc; box-shadow: 0 0 0 1.5px var(--paper-ink), inset 0 0 0 1.5px var(--paper-ink); animation: holding .32s linear both; }
 @keyframes holding { from { transform: scale(1.7); opacity: .2; } }
+
+/* Ultra hard mode: the first tap flashes a ring where a second one would dig */
+.cell.aim::before { content: ''; position: absolute; inset: 8%; z-index: 2; border-radius: 50%; border: 3px solid #fff6dc; box-shadow: 0 0 0 1.5px var(--paper-ink), inset 0 0 0 1.5px var(--paper-ink); opacity: 0; animation: aim .45s ease-in; }
+@keyframes aim { from { opacity: 1; } }
 
 /* The finger of the first map */
 .cell:has(.finger) { z-index: 3; }
