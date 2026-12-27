@@ -179,3 +179,10 @@ body { background: linear-gradient(var(--glaze), var(--glaze)), #22140d url('../
 #settings .volume::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #c1954a; box-shadow: inset 0 1px 0 #ffeebc, inset 0 -1.5px 0 #6d4409, 0 2px 3px rgb(43 23 13 / .5); }
 
 .social-week button, .social-month button { border-radius: 1px; }
+
+/* The ending: the tail breaks the water, then the head */
+.finale .kraken-art .tail { animation: rise-tail 1.5s .1s cubic-bezier(.2, .9, .3, 1) backwards, sway-tail 1.3s 1.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 70% 100%; }
+.finale .kraken-art .head { animation: rise-head 1.6s .9s cubic-bezier(.2, .9, .3, 1) backwards, heave 1.1s 2.5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes rise-tail { from { transform: translateY(110px) rotate(-16deg); } }
+@keyframes sway-tail { to { transform: rotate(5deg) translateY(3px); } }
+@keyframes heave { to { transform: translateY(-3px) scale(1.035); } }

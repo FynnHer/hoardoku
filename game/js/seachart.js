@@ -9,6 +9,7 @@ const RED = '#a31f2b';
 
 const SHEET = new URL('../img/materials/chart.webp', import.meta.url).href;
 const WASH = new URL('../img/materials/wash.webp', import.meta.url).href;
+const KRAKEN = new URL('../img/materials/kraken.webp', import.meta.url).href;
 const WAVES = new URL('../img/materials/waves.webp', import.meta.url).href;
 const SHEET_SIZE = [760, 666];
 /** Where each cut piece lies on the sheet: x, y, width, height. The washes lie in the same places. */
@@ -52,24 +53,13 @@ const SIGNS = {
 export const signUrl = (id, colour) =>
   `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 -20 36 34"><g fill="${colour}" stroke="${colour}" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round">${SIGNS[id]}</g></svg>`)}")`;
 
-/** The kraken rises around a place: arms first, then the head. */
+/** The kraken of the print rises around a place: the tail first, then the head. */
 function kraken(x, y, scale) {
-  const arms = [
-    ['M-34 40C-52 14-58-12-40-26c12-8 24 4 14 13', 0], ['M-14 44C-26 22-40 2-30-22c6-14 22-10 18 2', 0.25],
-    ['M16 44c10-22 26-40 16-64-6-13-21-9-17 3', 0.4], ['M36 40c20-22 26-48 8-64-11-9-24 1-15 11', 0.12],
-    ['M-52 42c-20-14-34-30-26-46 6-10 18-6 14 4', 0.5], ['M54 42c20-12 34-28 28-44-5-11-18-8-15 3', 0.6],
-  ];
-  const arm = ([d, wait]) => `<g style="--wait:${wait}s">
-    <path pathLength="1" d="${d}" stroke="#2a1020" stroke-width="13"/><path pathLength="1" d="${d}" stroke="#84405f" stroke-width="9.5"/>
-    <path pathLength="1" class="shine" d="${d}" stroke="#b76f86" stroke-width="3" transform="translate(-1.5 -1)"/></g>`;
-  return `<g class="kraken-art" transform="translate(${f(x)} ${f(y)}) scale(${f(scale)})" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <clipPath id="above-water"><path d="M-130-120H130V46H96q-8-7-16 0t-16 0q-8-7-16 0t-16 0q-8-7-16 0t-16 0q-8-7-16 0t-16 0q-8-7-16 0t-16 0q-8-7-16 0t-16 0H-130z"/></clipPath><g clip-path="url(#above-water)">
-    <g class="head"><path d="M-30 52c-4-14-22-30-20-56C-48-32-26-46 0-46s48 14 50 42c2 26-16 42-20 56z" fill="#84405f" stroke="#2a1020" stroke-width="3"/>
-      <path d="M-38-10c2-16 14-26 28-28" stroke="#b76f86" stroke-width="4"/><g fill="#5f2a48"><circle cx="16" cy="-30" r="3.5"/><circle cx="26" cy="-20" r="2.5"/><circle cx="6" cy="-36" r="2"/></g>
-      ${[-19, 19].map((ex) => `<ellipse cx="${ex}" cy="10" rx="11" ry="12.5" fill="#f3c64f" stroke="#2a1020" stroke-width="2.5"/><ellipse class="pupil" cx="${ex}" cy="10" rx="3" ry="9.5" fill="#1a0a14"/><circle cx="${ex - 4}" cy="4" r="2" fill="#fff8e0"/>`).join('')}
-      <path d="M-32-4l22 6M32-4L10 2" stroke="#2a1020" stroke-width="3.5"/></g>
-    ${arms.map(arm).join('')}
-    </g><path d="M-96 46q8-7 16 0t16 0q8-7 16 0t16 0q8-7 16 0t16 0q8-7 16 0t16 0q8-7 16 0t16 0q8-7 16 0t16 0" stroke="${INK}" stroke-width="2"/><path d="M-70 54q8-7 16 0t16 0M24 54q8-7 16 0t16 0" stroke="${INK}" stroke-width="1.4" opacity=".6"/></g>`;
+  return `<g class="kraken-art" transform="translate(${f(x)} ${f(y)}) scale(${f(scale)})">
+    <linearGradient id="water-line" x2="0" y2="1"><stop offset=".86" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+    <mask id="above-water" maskUnits="userSpaceOnUse" x="-130" y="-170" width="260" height="232"><rect x="-130" y="-170" width="260" height="232" fill="url(#water-line)"/></mask><g mask="url(#above-water)">
+    <g class="tail"><svg x="-69.9" y="-106.9" width="87.0" height="83.3" viewBox="0 486 302 289"><image href="${KRAKEN}" width="659" height="775"/></svg></g>
+    <g class="head"><svg x="-95.0" y="-79.2" width="190.0" height="139.3" viewBox="0 0 659 484"><image href="${KRAKEN}" width="659" height="775"/></svg></g></g></g>`;
 }
 
 /** voyage: { done, stars }. Returns the markup and where the islands are, for the buttons on top. */
@@ -136,7 +126,7 @@ export function drawSeaChart(width, height, voyage, chosen, routes = 0, finale =
     <path d="${ticks.join('')}" stroke="${INK}" stroke-width="4" opacity=".75"/>
     <g class="sail-in"><g class="token" transform="translate(${f(at.cx + at.size * 1.25)} ${f(at.cy - at.size * 0.75)}) scale(${f(unit * 1.15)})"><g class="bob">${piece('ship', 0, 0, 40)}</g></g></g></svg>`;
   // Behind the ship, in front of everything else
-  const rising = finale ? kraken(Math.min(at.cx, width - edge - 125 * unit), at.cy + at.size * 1.6, unit * 1.35) : '';
+  const rising = finale ? kraken(Math.min(at.cx, width - edge - 125 * unit), Math.max(at.cy + at.size * 1.6, edge + 118 * unit * 1.35), unit * 1.35) : '';
   svg = svg.replace('<g class="sail-in">', `${rising}<g class="sail-in">`);
   return { svg, rose, spots: spots.map(({ cx, cy, size }) => ({ x: cx, y: cy, r: Math.max(24, size * 1.3) })), legs: course, serpent: { x: edge + w * 0.41, y: edge + h * 0.4 } };
 }

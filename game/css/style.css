@@ -615,15 +615,9 @@ input { -webkit-user-select: text; user-select: text; }
 .sea-chart.finale .isle, .sea-chart.finale .gulls, .sea-chart.finale .serpent { opacity: .25; transition: opacity 1s; }
 .kraken-art { visibility: hidden; }
 .finale .kraken-art { visibility: visible; }
-.finale .kraken-art path[pathLength] { stroke-dasharray: 1 1; animation: grow-arm 1.6s var(--wait) cubic-bezier(.3, .8, .4, 1) backwards; }
-.finale .kraken-art > g[style] { transform-box: fill-box; transform-origin: 50% 100%; animation: sway-arm 1.4s var(--wait) ease-in-out infinite alternate; }
 .finale .kraken-art .head { animation: rise-head 1.5s .9s cubic-bezier(.2, .9, .3, 1) backwards; }
-.finale .kraken-art .pupil { transform-box: fill-box; transform-origin: center; animation: stare 1.2s 2.5s backwards; }
 .finale .token .bob { animation: toss .5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-@keyframes grow-arm { from { stroke-dashoffset: 1; } }
-@keyframes sway-arm { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
 @keyframes rise-head { from { transform: translateY(96px); opacity: 0; } 30% { opacity: 1; } }
-@keyframes stare { from { transform: scaleX(3); } 60% { transform: scaleX(.6); } }
 @keyframes toss { from { transform: rotate(-9deg); } to { transform: rotate(10deg) translateY(-3px); } }
 .view > .island, .view > #sail, .view > .pair { transition: opacity .8s; }
 .ending .island, .ending #sail, .ending #view-play .pair { opacity: 0; pointer-events: none; }

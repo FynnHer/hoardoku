@@ -14,7 +14,7 @@ Open Access images of public domain works, released under CC0 1.0. Backgrounds w
 | Lantern | 1700–1900 | finds.webp | https://www.metmuseum.org/art/collection/search/4735 |
 | A Prospect of the Most Famous Parts of the World: Viz. Asia, Affrica, Europe, America, with...Grecia, Roman Empire, Germanie, Bohemia, France, Belgia, Spaine, Italie, Hungarie, Denmarke, Poland, Persia...Together with...Great Brittaines empire, John Speed | 1631 | chart.webp (compass rose) and finds.webp | https://www.metmuseum.org/art/collection/search/336314 |
 | Map of Greece, from "Speculum Romanae Magnificentiae", Sebastiano di Re | mid-16th century | chart.webp and wash.webp (islands and ship) and waves.webp | https://www.metmuseum.org/art/collection/search/403169 |
-| Jonah Cast on Shore by the Fish, from "The Story of Jonah", Maerten de Vos | ca. 1585 | chart.webp (sea monster) | https://www.metmuseum.org/art/collection/search/645221 |
+| Jonah Cast on Shore by the Fish, from "The Story of Jonah", Maerten de Vos | ca. 1585 | chart.webp (sea monster) and kraken.webp | https://www.metmuseum.org/art/collection/search/645221 |
 | Portable horizontal sundial, Jacques Lucas | probably before 1681 | finds.webp | https://www.metmuseum.org/art/collection/search/188861 |
 | Pilgrim bottle | 17th–18th century | finds.webp | https://www.metmuseum.org/art/collection/search/186466 |
 | Brooch, Tiffany & Co. | ca. 1900 | finds.webp | https://www.metmuseum.org/art/collection/search/1025 |
