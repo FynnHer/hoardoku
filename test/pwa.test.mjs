@@ -10,7 +10,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT ?? "playwright");
 
 const here = fileURLToPath(new URL("..", import.meta.url));
 const g = process.argv.indexOf("--game");
-const source = g > 0 ? process.argv[g + 1] : join(here, "placeholder");
+const source = g > 0 ? process.argv[g + 1] : join(here, "game");
 const tmp = mkdtempSync(join(tmpdir(), "pwa-"));
 cpSync(source, join(tmp, "game"), { recursive: true });
 const build = (name) => execFileSync("node", [join(here, "build.mjs"), "--game", join(tmp, "game"), "--out", join(tmp, name)], { stdio: ["ignore", "ignore", "inherit"] });
@@ -93,17 +93,22 @@ await update();
 await page.waitForTimeout(1500);
 check("a half-published update is rejected", (await page.locator(".pwa-toast").count()) === 0 && (await page.evaluate(() => caches.keys())).filter((k) => k.startsWith("pwa:")).length === 1);
 corrupt = false;
+const showMap = (open) => page.evaluate((on) => { document.querySelector("#game").hidden = !on; }, open);
+await showMap(true);
 const other = await context.newPage();
 await other.goto(url);
 await update();
-await page.locator(".pwa-toast .pwa-update").waitFor({ timeout: 10000 });
+await other.locator(".pwa-toast .primary").waitFor({ timeout: 10000 });
+check("no message covers an open map", (await page.locator(".pwa-toast").count()) === 0);
+await showMap(false);
+await page.locator(".pwa-toast .primary").waitFor({ timeout: 10000 });
 check("the update waits for the player", (await page.locator("#v2-marker").count()) === 0);
 await page.reload();
 check("a plain reload keeps the old version while it waits", (await page.locator("#v2-marker").count()) === 0);
 await other.evaluate(() => { window.stillHere = true; });
 // A scripted click, so the game doesn't start its sound: Playwright keeps a busy service worker open,
 // which blocks the switch. Checked by hand in a Chromium without Playwright attached: 2 seconds with sound.
-await page.locator(".pwa-toast .pwa-update").dispatchEvent("click");
+await page.locator(".pwa-toast .primary").dispatchEvent("click");
 await page.locator("#v2-marker").waitFor({ state: "attached", timeout: 10000 });
 check("accepting the update shows the new version", true);
 await other.waitForTimeout(500);

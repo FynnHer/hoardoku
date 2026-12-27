@@ -6,40 +6,22 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 
 html:not(.pwa-can-install) [data-pwa-install] { display: none !important; }
 
-.pwa-sheet, .pwa-toast {
-  --pwa-ink: #3b2314; --pwa-paper: #f6e7c5; --pwa-gold: #f2b134;
-  box-sizing: border-box; color: var(--pwa-ink); background: var(--pwa-paper);
-  font-size: 16px; line-height: 1.45; text-align: left;
-}
-.pwa-sheet *, .pwa-toast * { box-sizing: border-box; }
-.pwa-sheet {
-  width: min(100%, 460px); max-width: none; max-height: 90dvh; overflow: auto;
-  margin: auto auto 0; border: 0; border-radius: 22px 22px 0 0;
-  padding: 22px 22px calc(22px + env(safe-area-inset-bottom));
-}
-.pwa-sheet::backdrop { background: rgb(4 18 27 / .7); }
-.pwa-sheet h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.2; }
-.pwa-sheet h3 { margin: 18px 0 0; font-size: 17px; }
-.pwa-sheet p { margin: 0; }
-.pwa-sheet ol { margin: 14px 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 12px; }
-.pwa-sheet li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start; }
-.pwa-sheet li::before {
-  content: counter(s); width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--pwa-ink); color: var(--pwa-paper); font-weight: 700;
-}
-.pwa-sheet li span { padding-top: 3px; }
-.pwa-sheet small { display: block; font-size: 14px; }
-.pwa-sheet button, .pwa-toast button {
-  min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; cursor: pointer;
-  font: inherit; font-weight: 700; color: var(--pwa-ink); background: var(--pwa-gold);
-}
-.pwa-sheet button { width: 100%; margin-top: 18px; }
-.pwa-sheet :focus-visible, .pwa-toast :focus-visible { outline: 3px solid #12516a; outline-offset: 2px; }
+/* Looks come from the game's own .sheet, .primary and .plain styles. */
+.pwa-sheet { text-align: left; }
+.pwa-sheet ol { margin: 0; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; }
+.pwa-sheet li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 10px; }
+.pwa-sheet li::before { content: counter(s) "."; font: 700 24px/1 var(--display, inherit); text-align: right; }
+.pwa-sheet small { font-size: 15px; }
+.pwa-sheet h2:focus { outline: none; }
 
+/* At the top, over the picture: the start screen has its buttons at the bottom. */
 .pwa-toast {
-  position: fixed; z-index: 2147483000; left: 12px; right: 12px; margin: 0 auto; max-width: 440px;
-  bottom: calc(12px + env(safe-area-inset-bottom)); padding: 10px 10px 10px 16px; border-radius: 16px;
-  display: flex; align-items: center; gap: 6px; box-shadow: 0 8px 30px rgb(0 0 0 / .4);
+  position: fixed; z-index: 100; left: 12px; right: 12px; margin: 0 auto; max-width: 440px;
+  top: calc(12px + env(safe-area-inset-top)); padding: 8px 8px 8px 16px; border-radius: 6px;
+  display: flex; align-items: center; gap: 10px; box-shadow: 0 6px 18px rgb(0 0 0 / .5);
+  background: #e9cf98 url('../img/parchment.jpg') center / 640px; color: var(--paper-ink);
+  font-weight: 700; line-height: 1.2;
 }
 .pwa-toast span { flex: 1; }
-.pwa-toast .pwa-later { background: none; padding: 0 10px; }
+.pwa-toast .primary, .pwa-toast .plain { width: auto; min-height: 44px; padding: 6px 14px; font-size: 17px; }
+.pwa-toast .plain { padding: 6px 4px; color: inherit; }

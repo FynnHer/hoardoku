@@ -1,6 +1,6 @@
 // Joins the game with the installable shell and writes a ready-to-publish site.
 //   node build.mjs [--game <folder>] [--out <folder>]
-// Without --game it uses ./game, or ./placeholder when there is no game yet.
+// Without --game it uses ./game.
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -11,7 +11,7 @@ const arg = (name) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? resolve(process.argv[i + 1]) : null;
 };
-const game = arg("game") ?? [join(here, "game"), join(here, "placeholder")].find((d) => existsSync(join(d, "index.html")));
+const game = arg("game") ?? join(here, "game");
 const out = arg("out") ?? join(here, "dist");
 const config = JSON.parse(readFileSync(join(here, "app.config.json"), "utf8"));
 if (!existsSync(join(game, "index.html"))) throw new Error(`No index.html in ${game}`);

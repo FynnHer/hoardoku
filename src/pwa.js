@@ -12,27 +12,56 @@
   const isAndroid = /Android/.test(ua);
   const isInstalled = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
-  // The steps name buttons in the phone's own menus, so they follow the phone's language.
-  const TEXT = {
-    en: {
-      title: "Add the game to your home screen",
-      intro: "It opens full screen and works without internet.",
-      ios: ["Open this page in <b>Safari</b>.", "Tap <b>Share</b>. If you don’t see it, tap the <b>three dots</b> next to the address first.", "Scroll down and tap <b>Add to Home Screen</b>.", "Leave <b>Open as Web App</b> on if it is shown, then tap <b>Add</b>."],
-      iosNote: "The installed game keeps its own times, separate from Safari.",
-      android: ["Open this page in <b>Chrome</b>.", "Tap the <b>three dots</b> next to the address.", "Tap <b>Install and create shortcut</b> or <b>Add to Home screen</b>.", "Tap <b>Install</b>."],
-      close: "Got it", ready: "A new version is ready.", update: "Update", later: "Later",
-    },
-    de: {
-      title: "Spiel zum Home-Bildschirm hinzufügen",
-      intro: "Es startet im Vollbild und läuft auch ohne Internet.",
-      ios: ["Öffne diese Seite in <b>Safari</b>.", "Tippe auf <b>Teilen</b>. Falls du es nicht siehst, tippe zuerst auf die <b>drei Punkte</b> neben der Adresse.", "Scrolle nach unten und tippe auf <b>Zum Home-Bildschirm</b>.", "Lass <b>Als Web-App öffnen</b> an, falls es angezeigt wird, und tippe auf <b>Hinzufügen</b>."],
-      iosNote: "Das installierte Spiel speichert eigene Zeiten, getrennt von Safari.",
-      android: ["Öffne diese Seite in <b>Chrome</b>.", "Tippe auf die <b>drei Punkte</b> neben der Adresse.", "Tippe auf <b>Installieren</b> oder <b>Zum Startbildschirm hinzufügen</b>.", "Bestätige mit <b>Installieren</b>."],
-      close: "Alles klar", ready: "Eine neue Version ist bereit.", update: "Aktualisieren", later: "Später",
-    },
-  };
-  const lang = /^de/i.test(navigator.language) ? "de" : "en";
-  const t = TEXT[lang];
+  // The game is in English. Only the names of the phone's own menus follow the phone's language.
+  const MENU = /^de/i.test(navigator.language)
+    ? { share: "Teilen", add: "Zum Home-Bildschirm", web: "Als Web-App öffnen", confirm: "Hinzufügen", create: "Installieren", home: "Zum Startbildschirm hinzufügen", install: "Installieren" }
+    : { share: "Share", add: "Add to Home Screen", web: "Open as Web App", confirm: "Add", create: "Install and create shortcut", home: "Add to Home screen", install: "Install" };
+  const IPHONE_STEPS = [
+    "Open this page in <b>Safari</b>.",
+    `Tap <b>${MENU.share}</b>. If you don’t see it, tap the <b>three dots</b> next to the address first.`,
+    `Scroll down and tap <b>${MENU.add}</b>.`,
+    `Leave <b>${MENU.web}</b> on if it is shown, then tap <b>${MENU.confirm}</b>.`,
+  ];
+  const ANDROID_STEPS = [
+    "Open this page in <b>Chrome</b>.",
+    "Tap the <b>three dots</b> next to the address.",
+    `Tap <b>${MENU.create}</b> or <b>${MENU.home}</b>.`,
+    `Tap <b>${MENU.install}</b>.`,
+  ];
+
+  // ---- Notices ---------------------------------------------------------------
+  // They wait for the start screen, so nothing ever covers a map.
+  const inMap = () => Boolean(document.querySelector("#game:not([hidden])"));
+  let pending = null;
+
+  function notice(text, no, yes, onYes) {
+    pending = () => {
+      document.querySelector(".pwa-toast")?.remove();
+      const toast = document.createElement("div");
+      toast.className = "pwa-toast";
+      toast.setAttribute("role", "status");
+      toast.innerHTML = `<span>${text}</span><button type="button" class="plain">${no}</button><button type="button" class="primary">${yes}</button>`;
+      toast.querySelector(".plain").onclick = () => toast.remove();
+      toast.querySelector(".primary").onclick = () => { toast.remove(); onYes(); };
+      document.body.append(toast);
+    };
+    showPending();
+  }
+
+  function showPending() {
+    if (inMap()) return document.querySelector(".pwa-toast")?.remove();
+    pending?.();
+    pending = null;
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const game = document.querySelector("#game");
+    if (!game) return;
+    new MutationObserver(() => {
+      showPending();
+      if (!inMap()) offerInstall();
+    }).observe(game, { attributeFilter: ["hidden"] });
+  });
 
   // ---- Install -------------------------------------------------------------
   let installPrompt = null;
@@ -47,14 +76,13 @@
     const steps = (list) => `<ol>${list.map((s) => `<li><span>${s}</span></li>`).join("")}</ol>`;
     const both = !isIOS && !isAndroid;
     const sheet = document.createElement("dialog");
-    sheet.className = "pwa-sheet";
-    sheet.lang = lang;
-    sheet.setAttribute("aria-label", t.title);
+    sheet.className = "sheet pwa-sheet";
+    sheet.setAttribute("aria-label", "Add the game to your home screen");
     sheet.innerHTML =
-      `<h2>${t.title}</h2><p>${t.intro}</p>` +
-      (isIOS || both ? `${both ? "<h3>iPhone</h3>" : ""}${steps(t.ios)}<small>${t.iosNote}</small>` : "") +
-      (isAndroid || both ? `${both ? "<h3>Android</h3>" : ""}${steps(t.android)}` : "") +
-      `<button type="button">${t.close}</button>`;
+      `<h2 tabindex="-1" autofocus>On your home screen</h2><p>Opens full screen and works without internet.</p>` +
+      (isIOS || both ? `${both ? "<h3>iPhone</h3>" : ""}${steps(IPHONE_STEPS)}<small>The installed game keeps its own times, separate from Safari.</small>` : "") +
+      (isAndroid || both ? `${both ? "<h3>Android</h3>" : ""}${steps(ANDROID_STEPS)}` : "") +
+      `<button type="button" class="primary">Got it</button>`;
     sheet.querySelector("button").onclick = () => sheet.close();
     sheet.onclick = (e) => e.target === sheet && sheet.close();
     sheet.onclose = () => sheet.remove();
@@ -67,6 +95,18 @@
     const prompt = installPrompt;
     installPrompt = null; // The browser allows each prompt to be used once.
     await prompt.prompt();
+  }
+
+  // Offered once, to players who have come back for a third treasure map.
+  function offerInstall() {
+    if (isInstalled() || !(isIOS || isAndroid) || document.querySelector(".pwa-toast")) return;
+    try {
+      if (Number(localStorage.getItem("hoardoku.wins")) < 3 || localStorage.getItem("hoardoku.installOffered")) return;
+      localStorage.setItem("hoardoku.installOffered", "1");
+    } catch {
+      return; // Without storage the offer would come back every time.
+    }
+    notice("Keep the game on your home screen?", "No thanks", "Install", install);
   }
 
   addEventListener("beforeinstallprompt", (event) => {
@@ -90,17 +130,7 @@
   let accepted = false;
   let hadController = Boolean(sw.controller);
 
-  function offerUpdate(onAccept) {
-    document.querySelector(".pwa-toast")?.remove();
-    const toast = document.createElement("div");
-    toast.className = "pwa-toast";
-    toast.setAttribute("role", "status");
-    toast.lang = lang;
-    toast.innerHTML = `<span>${t.ready}</span><button type="button" class="pwa-later">${t.later}</button><button type="button" class="pwa-update">${t.update}</button>`;
-    toast.querySelector(".pwa-later").onclick = () => toast.remove();
-    toast.querySelector(".pwa-update").onclick = onAccept;
-    document.body.append(toast);
-  }
+  const offerUpdate = (onAccept) => notice("A new version is ready.", "Later", "Update", onAccept);
 
   function offerWaiting(registration) {
     if (!registration.waiting || !sw.controller) return;

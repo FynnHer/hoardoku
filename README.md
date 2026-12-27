@@ -11,13 +11,14 @@
 | `splash/` | iPhone launch screens, one per screen size |
 | `src/pwa.js`, `src/pwa.css` | Install button and steps, update message |
 | `src/sw.js` | Offline service worker |
-| `placeholder/` | Test page, used only when there is no game yet |
 | `test/pwa.test.mjs` | Installability, offline and update checks |
 | `.github/workflows/pages.yml` | Publishes on every push to `main` |
 
 ## What the game needs
 
 - `index.html` at the top of its folder, with relative paths and nothing loaded from other websites.
+- The styles `.sheet`, `.primary` and `.plain`, and `img/parchment.jpg`, which the install steps and messages share.
+- A map screen with the id `game` that is `hidden` when closed. Messages wait until then.
 - An install button anywhere: `<button data-pwa-install>Install app</button>`. It hides itself once the app is installed.
 - `env(safe-area-inset-*)` padding on the edges of the screen.
 - Level links on the game's own page, as `?query` or `#hash`.
@@ -32,7 +33,7 @@ The build warns about anything here that is missing.
 
 ## Updates
 
-Players get a "new version is ready" message and choose when to reload. Closing the game completely also applies it. A download that fails or mixes two versions is dropped, and the old version keeps working.
+Players get a "new version is ready" message on the start screen and choose when to reload. Closing the game completely also applies it. A download that fails or mixes two versions is dropped, and the old version keeps working.
 
 ## Good to know
 
