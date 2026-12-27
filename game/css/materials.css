@@ -72,7 +72,9 @@ body { background: linear-gradient(var(--glaze), var(--glaze)), #22140d url('../
 }
 [data-special='giant'] .badge { background-color: #86ab9a; }
 [data-special='cursed'] .badge { background: #5b2a72; }
-[data-special='blind'] .badge { background: #8e1b25; }
+[data-special='blind'] .badge { background: #8e1b25; color: #ffe9c4; text-shadow: none; }
+#sea-blind { padding-left: 4px; padding-right: 4px; }
+#sea-blind[aria-pressed='true'] { background-color: #8e1b25; }
 .social-quiet { border-radius: 4px; }
 
 /* The bar at the bottom is the edge of the desk */

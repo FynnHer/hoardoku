@@ -50,7 +50,8 @@
       <button id="sail" class="primary"><b></b><small></small></button>
       <div class="pair">
         <button id="continue" class="quiet" hidden><b>Continue</b><small id="continue-info"></small></button>
-        <button id="open-custom" class="quiet"><b>Free map</b><small>Any size, any level</small></button>
+        <button id="open-custom" class="quiet"><b>Free map</b><small>Any size</small></button>
+        <button id="sea-blind" class="quiet" aria-pressed="false" hidden><b>Ultra hard</b><small></small></button>
       </div>
     </section>
 
@@ -208,7 +209,7 @@
         <fieldset class="ultra"><legend>Ultra</legend><div class="chips" id="ultra-sizes"></div></fieldset>
       </div>
       <fieldset><legend>Difficulty</legend><div class="chips" id="difficulties"></div></fieldset>
-      <label class="switch"><span><b>Ultra hard</b><small>No crosses. You can only place treasures.</small></span><input type="checkbox" id="blind"></label>
+      <label class="switch"><span><b>Ultra hard</b><small>No crosses, no hints, and one wrong dig ends it.</small></span><input type="checkbox" id="blind"></label>
       <p id="setup-note" class="note"></p>
       <button id="start" class="primary">Play</button>
   </div>

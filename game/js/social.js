@@ -128,7 +128,7 @@ function challengeCard() {
   const daily = dailyDateOf(spec);
   return el('section', { className: 'social-card social-challenge' },
     el('h2', { textContent: 'You have been challenged' }),
-    el('p', { textContent: `${daily ? `Treasure of the day, ${niceDate(daily)}: ` : ''}${describe(spec)}.${spec.blind ? ' No crosses, only treasures.' : ''}${run ? ` Time to beat: ${describeRun(run)}.` : ''}` }),
+    el('p', { textContent: `${daily ? `Treasure of the day, ${niceDate(daily)}: ` : ''}${describe(spec)}.${spec.blind ? ' No crosses, no hints, and one wrong dig ends it.' : ''}${run ? ` Time to beat: ${describeRun(run)}.` : ''}` }),
     coinsLine(spec),
     el('div', { className: 'social-row' },
       el('button', { type: 'button', className: 'social-button', textContent: continueLabel(spec) ?? 'Accept', onclick: () => play(spec, run) }),

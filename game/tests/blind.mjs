@@ -39,7 +39,6 @@ for (const [width, height] of [[320, 568], [375, 553], [375, 667], [390, 844], [
   await page.setViewportSize({ width, height });
   await page.locator('#open-custom').click();
   if (!(await page.locator('#blind').isChecked())) await page.locator('#blind').click();
-  assert.match(await page.locator('#start').textContent(), /no crosses/);
   await noOverflow(`the sheet at ${width}`);
   const spill = await page.locator('#custom').evaluate((e) => e.scrollHeight - e.clientHeight);
   assert(spill <= 1, `the sheet at ${width}x${height} spills by ${spill} px`);
@@ -59,7 +58,7 @@ await shot('blind-start');
 const empty = regions.map((_, a) => a).filter((a) => !spots.includes(a));
 await cell(empty[0]).tap();
 assert.equal(await state(empty[0]), '0', 'a tap leaves nothing');
-await page.waitForFunction(() => document.querySelector('#message').textContent.startsWith('No crosses'));
+await page.waitForFunction(() => document.querySelector('#message').textContent.startsWith('No crosses in ultra hard'));
 await cell(empty[0]).tap();
 await page.waitForTimeout(400);
 assert.equal(await state(empty[0]), '0', 'two slow taps do not dig');
@@ -83,11 +82,7 @@ await dig(ruledOut);
 assert.equal(await state(ruledOut), '0');
 assert.match(await message(), /already rules this field out/);
 assert.equal(await page.locator('#lives .lost').count(), 0);
-const wrong = empty.find((a) => a > 39 && a % 8 !== spots[0] % 8 && regions[a] !== regions[spots[0]]);
-await dig(wrong);
-assert.equal(await state(wrong), '3', 'a wrong dig stays visible');
-
-// Digs are moves: leaving does not give the coin back. The same map with crosses is a game of its own.
+// Digs are moves: leaving keeps them. The same map with crosses is a game of its own.
 await page.locator('#leave').tap();
 await start({ ...spec, blind: false });
 assert.equal(await state(spots[0]), '0');
@@ -96,7 +91,7 @@ assert.equal(await state(empty[0]), '1', 'normal maps still take crosses');
 await page.locator('#leave').tap();
 await start(spec);
 assert.equal(await state(spots[0]), '2');
-assert.equal(await page.locator('#lives .lost').count(), 1);
+assert.equal(await page.locator('#lives b').count(), 1, 'one coin');
 assert.equal(await crosses(), 0);
 await page.reload();
 await page.waitForSelector('.cell');
@@ -104,14 +99,11 @@ await page.locator('#resume').tap();
 await ready();
 assert.match(await page.locator('#badge').textContent(), /no crosses/, 'a reload keeps the mode');
 
-// A hint shows the next treasure, and "Do it" digs it.
-await page.locator('#hint').tap();
-const framed = await page.locator('.cell.focus').evaluateAll((all) => all.map((c) => [...document.querySelectorAll('.cell')].indexOf(c)));
-assert.equal(framed.length, 1);
-assert(spots.includes(framed[0]));
-await shot('blind-hint');
-await page.locator('#hint').tap();
-assert.equal(await state(framed[0]), '2');
+// No hints, by button or by key.
+assert(!(await page.locator('#hint').isVisible()));
+await cell(0).evaluate((c) => c.focus());
+await page.keyboard.press('h');
+assert.equal(await page.locator('.cell.focus').count(), 0);
 for (const a of spots) if ((await state(a)) !== '2') await dig(a);
 await page.waitForSelector('#win[open]');
 await page.waitForTimeout(2500);
@@ -125,7 +117,7 @@ assert(bests['8-medium-blind'] > 0);
 await page.evaluate(() => { navigator.share = async (data) => { window.shared = data; }; });
 await page.getByRole('button', { name: 'Challenge a friend' }).tap();
 const { url: link, text } = await page.evaluate(() => window.shared);
-assert.match(link, /&blind=1&t=\d+/);
+assert.match(link, /&blind=1&t=\d+$/);
 assert.match(text, /Ultra hard/);
 await page.evaluate(() => localStorage.removeItem('hoardoku.saves'));
 await page.goto(link);
@@ -139,12 +131,77 @@ await cell(empty[0]).tap();
 await page.waitForTimeout(400);
 assert.equal(await crosses(), 0);
 
-// Three wrong digs lose, and the next try is ultra hard again.
-for (const a of empty.slice(0, 3)) await dig(a);
+// One wrong dig ends it, and the next try is ultra hard again.
+await dig(empty[0]);
 await page.waitForSelector('#lose[open]');
+await shot('blind-lose');
 await page.locator('#lose-retry').tap();
 await ready();
 assert.match(await page.locator('#badge').textContent(), /no crosses/);
+
+await page.locator('#leave').tap();
+await page.waitForSelector('#home:not([hidden])');
+
+// The open sea has a switch for all its maps. Unfinished ones of the other kind wait under Continue.
+await page.evaluate(() => {
+  localStorage.clear();
+  localStorage.setItem('hoardoku.seenRules', 'true');
+  localStorage.setItem('hoardoku.voyage', '{"done":39,"stars":{}}');
+});
+await page.goto(url);
+await page.reload();
+await page.waitForTimeout(1900);
+assert(!(await page.locator('#sea-blind').isVisible()), 'only after the voyage');
+await page.evaluate(() => localStorage.setItem('hoardoku.voyage', '{"done":40,"stars":{}}'));
+await page.reload();
+await page.waitForTimeout(1900);
+const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('hoardoku.saves')));
+const sail = async () => {
+  await page.locator('#sail').tap();
+  await ready();
+};
+const leave = async () => {
+  await page.locator('#leave').tap();
+  await page.waitForSelector('#home:not([hidden])');
+};
+await sail();
+let [{ level, special, lives }] = await saved();
+assert(await page.locator('#hint').isVisible());
+assert.equal(lives, special === 'cursed' ? 1 : 3);
+await cell(level.solution[0]).tap();
+await leave();
+await page.locator('#sea-blind').tap();
+assert.match(await page.locator('#sail').textContent(), /^To the open sea.*Ultra hard/);
+assert(await page.locator('#continue').isVisible(), 'the normal map is not lost');
+for (const [width, height] of [[320, 568], [390, 844], [667, 375]]) {
+  await page.setViewportSize({ width, height });
+  await noOverflow(`the open sea at ${width}`);
+  await shot(`blind-sea-${width}x${height}`);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+for (let map = 0; map < 2; map++) {
+  if (map) await page.locator('#win-next').tap();
+  else await sail();
+  await ready();
+  assert.match(await page.locator('#badge').textContent(), /ultra hard/i);
+  [{ level, lives }] = await saved();
+  assert.equal(lives, 1);
+  await dig(level.solution[0]);
+  assert.equal(await page.locator('.cell.focus').count(), 0, 'no free lesson either');
+  if (!map) {
+    await shot('blind-sea-map');
+    await leave();
+    assert.match(await page.locator('#sail').textContent(), /^Sail on.*Ultra hard/);
+    await sail();
+    assert.equal(await state(level.solution[0]), '2');
+    for (let r = 1; r < level.size; r++) await dig(r * level.size + level.solution[r]);
+    await page.waitForSelector('#win[open]');
+    await page.waitForTimeout(2500);
+  }
+}
+await leave();
+await page.locator('#sea-blind').tap();
+assert.match(await page.locator('#sail').textContent(), /^Sail on(?!.*Ultra hard)/, 'switched off, the normal map goes on');
 assert.deepEqual(errors, []);
 await close();
 console.log('Ultra hard mode works without a single cross.');
