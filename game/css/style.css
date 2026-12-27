@@ -209,7 +209,8 @@ body { min-height: 100vh; min-height: 100dvh; background: linear-gradient(var(--
 .haul .new::after { content: 'new'; position: absolute; right: -2px; top: -4px; padding: 0 5px 1px; border-radius: 6px; background: var(--blood); color: #fff1d6; font-size: 13px; font-weight: 800; line-height: 1.2; }
 .haul .r2, .haul .r3 { background: radial-gradient(#fff3bf, transparent 70%); }
 .promoted { font: 700 26px/1.15 var(--display); }
-#secret { text-align: center; }
+#secret, #playtime { text-align: center; }
+.log-stats { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 
 @keyframes bob { from { transform: rotate(-1.800deg) translateY(1px); } to { transform: rotate(1.800deg) translateY(-2px); } }
 @keyframes sink { 20% { transform: rotate(-6deg); } 35% { transform: rotate(8deg) translateY(6px); } 70%, 85% { transform: rotate(-14deg) translateY(130px); } }
@@ -467,8 +468,25 @@ input { -webkit-user-select: text; user-select: text; }
 .variants li { flex: 0 1 76px; font-size: 14px; line-height: 1.1; }
 
 /* The log, the rules and the settings */
-.log-stats { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; text-align: center; font-size: 14px; line-height: 1.1; }
+.log-stats { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; text-align: center; font-size: 14px; line-height: 1.1; row-gap: 8px; }
 .log-stats b { display: block; font: 700 26px/1.1 var(--display); }
+#log-views { margin: 2px 0; }
+#log-views[hidden] { display: none; }
+#log-views button { flex: 1 1 auto; min-height: 40px; padding: 0 5px; font-size: 15px; }
+#log-table[hidden], #log-progress[hidden], #log-progress [hidden] { display: none; }
+#log-progress { display: grid; gap: 8px; }
+#progress-kind { width: 100%; min-height: 40px; padding: 0 8px; border: 1px solid #a07846; border-radius: 4px; background: #fff7e0; color: var(--paper-ink); font: 700 16px/1.2 inherit; font-family: inherit; }
+#progress-text b { display: block; font: 700 26px/1.1 var(--display); }
+#progress-chart { position: relative; touch-action: pan-y; font-size: 14px; line-height: 1.1; }
+#progress-chart span { position: absolute; left: 0; pointer-events: none; }
+#progress-top { top: 2px; }
+#progress-low { bottom: 19px; }
+#progress-chart small { display: block; padding-top: 4px; text-align: right; font-size: 14px; }
+#progress-plot { display: block; width: calc(100% - 50px); height: 150px; margin-left: 50px; overflow: visible; border: solid rgb(43 23 13 / .3); border-width: 1px 0; }
+#progress-plot path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+#progress-plot .dots { stroke: rgb(43 23 13 / .4); stroke-width: 8px; }
+#progress-plot .curve { stroke: var(--blood); stroke-width: 2.5px; }
+#progress-plot .picked { stroke: var(--paper-ink); stroke-width: 12px; }
 .rule-top { display: flex; gap: 14px; align-items: center; }
 .rule-top .rule-demo { flex: none; width: 128px; border-width: 2px; border-radius: 3px; }
 .moves { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0; line-height: 1.25; }
@@ -520,6 +538,7 @@ input { -webkit-user-select: text; user-select: text; }
   .set-name b { font-size: 18px; }
   .hoard-sets { gap: 2px; }
   .log-stats b { font-size: 21px; }
+  #progress-plot { height: 125px; }
   .win-stars svg { width: 30px; height: 30px; }
   .win-stars li:nth-child(2) svg { width: 36px; height: 36px; }
   .win-stars li { font-size: 13px; }
@@ -530,7 +549,14 @@ input { -webkit-user-select: text; user-select: text; }
   .hero h1 { font-size: 28px; }
   .star-total { min-height: 34px; }
   .set-row .find { max-width: 34px; }
-  .paper .log-stats { font-size: 13px; }
+  .paper .log-stats { font-size: 13px; row-gap: 3px; }
+  #log-views { margin: 0; }
+  #log-views button { min-height: 36px; font-size: 14px; }
+  .paper .log-stats b { font-size: 19px; }
+  #log-progress { gap: 4px; }
+  #progress-kind { min-height: 34px; }
+  #progress-text b { font-size: 20px; }
+  #progress-plot { height: 60px; }
   .paper th, .paper td { padding: 0 3px; }
   #game { --around: 264px; }
   #win { gap: 5px; padding-top: 14px; padding-bottom: 10px; }

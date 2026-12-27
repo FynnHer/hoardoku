@@ -70,8 +70,23 @@
     <section class="view" id="view-log" role="tabpanel" aria-labelledby="tab-log" hidden>
       <div class="paper">
         <ul id="log-stats" class="log-stats"></ul>
-        <h2>Best times</h2>
+        <div id="log-views" class="chips" role="group" aria-label="What the log shows">
+          <button data-times="best" aria-pressed="true">Best</button>
+          <button data-times="average" aria-pressed="false">Average</button>
+          <button data-times="digs" aria-pressed="false">Wrong digs</button>
+          <button data-times="progress" aria-pressed="false">Progress</button>
+        </div>
         <table id="log-table"></table>
+        <div id="log-progress" hidden>
+          <select id="progress-kind" aria-label="Kind of map"></select>
+          <p id="progress-text"></p>
+          <div id="progress-chart">
+            <span id="progress-top"></span>
+            <svg id="progress-plot" viewBox="0 0 100 100" preserveAspectRatio="none" role="img"></svg>
+            <span id="progress-low"></span>
+            <small id="progress-caption"></small>
+          </div>
+        </div>
         <p id="log-info"></p>
       </div>
       <div class="pair">
@@ -268,6 +283,13 @@
   <form method="dialog"><button class="primary">To the open sea</button></form>
 </dialog>
 <div id="flyers" class="flyers" popover="manual" aria-hidden="true"></div>
+
+<dialog id="playtime" class="sheet" aria-labelledby="playtime-title">
+  <h2 id="playtime-title">The captain’s hourglass</h2>
+  <p id="playtime-total" class="big-time"></p>
+  <p id="playtime-info"></p>
+  <form method="dialog"><button class="primary">Back to sea</button></form>
+</dialog>
 
 <dialog id="secret" class="sheet" aria-labelledby="secret-title">
   <div id="secret-art" class="sheet-art"></div>
