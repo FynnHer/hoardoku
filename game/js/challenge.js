@@ -3,20 +3,30 @@
 //
 // Example: https://fynnher.github.io/hoardoku/#level=1-8-hard-K7QX2MP&t=83500
 //   level  level code from generator.js, t  time to beat in milliseconds
+//   try, miss, hint  the sender's tries, wrong digs and hints, left out when 1, 0 and 0
 // It sits after the # so it works on any static host and page path, also offline.
 
 import { GENERATOR_VERSION, formatLevelCode, parseLevelCode } from './generator.js';
 
 const MAX_MS = 24 * 60 * 60 * 1000;
 
-export function challengeUrl(pageUrl, spec, ms) {
+// run: { ms, tries, mistakes, hints }, or nothing for a link without a time to beat.
+export function challengeUrl(pageUrl, spec, run) {
   const url = new URL(pageUrl);
   url.search = '';
-  url.hash = `level=${formatLevelCode(spec)}${ms ? `&t=${Math.round(ms)}` : ''}`;
+  let hash = `level=${formatLevelCode(spec)}`;
+  if (run) {
+    hash += `&t=${Math.round(run.ms)}`;
+    if (run.tries > 1) hash += `&try=${run.tries}`;
+    if (run.mistakes) hash += `&miss=${run.mistakes}`;
+    if (run.hints) hash += `&hint=${run.hints}`;
+  }
+  url.hash = hash;
   return url.href;
 }
 
-// Returns null when there is no challenge, { error } for a bad link, or { spec, ms }.
+// Returns null when there is no challenge, { error } for a bad link, or { spec, run }.
+// run is null when the link has no usable time.
 // error 'version': made by another version of the game. error 'damaged': anything else.
 export function readChallenge(pageUrl) {
   const p = new URLSearchParams(new URL(pageUrl).hash.slice(1));
@@ -29,7 +39,38 @@ export function readChallenge(pageUrl) {
   }
   const t = p.get('t') || '';
   const ms = /^\d{1,8}$/.test(t) ? Number(t) : 0;
-  return { spec, ms: ms > 0 && ms <= MAX_MS ? ms : null };
+  if (ms <= 0 || ms > MAX_MS) return { spec, run: null };
+  const small = (name) => (/^\d{1,2}$/.test(p.get(name) || '') ? Number(p.get(name)) : 0);
+  return { spec, run: { ms, tries: small('try') || 1, mistakes: small('miss'), hints: small('hint') } };
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export function ordinal(n) {
+  const teen = n % 100 > 10 && n % 100 < 14;
+  return n + ((!teen && ['th', 'st', 'nd', 'rd'][n % 10]) || 'th');
+}
+
+// "1:24, 2nd try, 1 wrong dig, 1 hint"
+export function describeRun({ ms, tries, mistakes, hints }) {
+  const parts = [formatTime(ms)];
+  if (tries > 1) parts.push(`${ordinal(tries)} try`);
+  if (mistakes) parts.push(plural(mistakes, 'wrong dig'));
+  if (hints) parts.push(plural(hints, 'hint'));
+  return parts.join(', ');
+}
+
+// A retry already knows part of the answer, so it cannot beat a first try.
+export function compareRuns(mine, theirs) {
+  const gap = Math.floor(theirs.ms / 1000) - Math.floor(mine.ms / 1000);
+  const friend = formatTime(theirs.ms);
+  if (mine.tries > 1 && theirs.tries === 1) {
+    return `This was your ${ordinal(mine.tries)} try, so your friend’s ${friend} on the first try still stands.`;
+  }
+  const how = mine.tries > 1 ? `, on your ${ordinal(mine.tries)} try` : '';
+  if (gap > 0) return `You beat your friend’s ${friend} by ${formatTime(gap * 1000)}${how}.`;
+  if (gap === 0) return `A tie with your friend at ${friend}${how}.`;
+  return `Your friend’s ${friend} still stands, by ${formatTime(-gap * 1000)}.`;
 }
 
 // For a "paste a challenge" field: accepts the link alone or a whole chat message.

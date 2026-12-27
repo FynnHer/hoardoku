@@ -1,7 +1,7 @@
 // Checks a build in Chromium under a GitHub Pages style subpath.
 //   node test/pwa.test.mjs [--game <folder>]      (needs Playwright: npm i --no-save playwright)
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
@@ -14,20 +14,25 @@ const source = g > 0 ? process.argv[g + 1] : join(here, "placeholder");
 const tmp = mkdtempSync(join(tmpdir(), "pwa-"));
 cpSync(source, join(tmp, "game"), { recursive: true });
 const build = (name) => execFileSync("node", [join(here, "build.mjs"), "--game", join(tmp, "game"), "--out", join(tmp, name)], { stdio: ["ignore", "ignore", "inherit"] });
+mkdirSync(join(tmp, "game/audio"), { recursive: true });
+writeFileSync(join(tmp, "game/audio/zz-test.mp3"), Buffer.alloc(5000, 7));
 build("v1");
 writeFileSync(join(tmp, "game/index.html"), readFileSync(join(tmp, "game/index.html"), "utf8").replace("</body>", '<i id="v2-marker"></i></body>'));
 build("v2");
 
-let live = "v1", corrupt = false;
+let live = "v1", corrupt = false, holdSound = true;
+const requests = [];
 const BASE = "/some-repo/";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 const server = createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  requests.push(path);
+  if (holdSound && path.endsWith(".mp3")) return res.destroy();
   const file = path.startsWith(BASE) && join(tmp, live, path.slice(BASE.length) || "index.html");
   if (!file || !existsSync(file) || !statSync(file).isFile()) return res.writeHead(404).end();
   // Same browser caching as GitHub Pages, so stale-file bugs show up here too.
   res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "max-age=600" });
-  res.end(corrupt && path.endsWith("pwa.css") ? "/* from another deployment */" : readFileSync(file));
+  res.end(corrupt && !path.endsWith("sw.js") ? "from another deployment" : readFileSync(file));
 }).listen(0);
 await new Promise((r) => server.once("listening", r));
 const url = `http://localhost:${server.address().port}${BASE}`;
@@ -54,7 +59,18 @@ const { appId } = await cdp.send("Page.getAppId");
 check("app identity stays inside the subpath", appId === url, appId);
 check("apple touch icon loads at 180px", await page.evaluate(async () => { const i = new Image(); i.src = document.querySelector("link[rel=apple-touch-icon]").href; await i.decode(); return i.naturalWidth === 180; }));
 
+check("the game is ready offline even when sound can't be loaded", await page.evaluate(async (u) => Boolean(await caches.match(u + "index.html")) && !(await caches.match(u + "audio/zz-test.mp3")), url));
+holdSound = false;
 await page.reload();
+const sounds = JSON.parse(readFileSync(join(tmp, "v1/sw.js"), "utf8").match(/const EXTRAS = (\[[\s\S]*?\n\]);/)[1]).map(([p]) => url + p);
+const stored = await page.evaluate(async (list) => {
+  for (let i = 0; i < 60; i++) {
+    if ((await Promise.all(list.map((u) => caches.match(u)))).every(Boolean)) return true;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return false;
+}, sounds);
+check(`the next start stores all ${sounds.length} sounds`, stored);
 check("page is controlled by the service worker", await page.evaluate(() => Boolean(navigator.serviceWorker.controller)));
 await new Promise((r) => { server.close(r); server.closeAllConnections(); }); // A real outage, not a browser flag.
 const port = new URL(url).port;
@@ -64,13 +80,13 @@ for (const path of ["", "?seed=abc&size=8", "#level=abc", "index.html?seed=abc"]
   check(`opens offline: ./${path}`, kept, page.url());
 }
 const missing = await page.evaluate(async () => {
-  const urls = [...document.querySelectorAll("link[href],script[src],img[src]")].map((e) => e.href || e.src);
+  const urls = [...document.querySelectorAll("link[href]:not([rel=apple-touch-startup-image]),script[src],img[src]")].map((e) => e.href || e.src);
   return (await Promise.all(urls.map((u) => fetch(u).then((r) => (r.ok ? null : u), () => u)))).filter(Boolean);
 });
 check("all page files load offline", missing.length === 0, missing.join());
 
 await new Promise((r) => server.listen(port, r));
-live = "v2"; corrupt = true;
+live = "v2"; corrupt = true; requests.length = 0;
 const update = () => page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()).then(() => 0, () => 0));
 await page.goto(url);
 await update();
@@ -85,11 +101,14 @@ check("the update waits for the player", (await page.locator("#v2-marker").count
 await page.reload();
 check("a plain reload keeps the old version while it waits", (await page.locator("#v2-marker").count()) === 0);
 await other.evaluate(() => { window.stillHere = true; });
-await page.locator(".pwa-toast .pwa-update").click();
+// A scripted click, so the game doesn't start its sound: Playwright keeps a busy service worker open,
+// which blocks the switch. Checked by hand in a Chromium without Playwright attached: 2 seconds with sound.
+await page.locator(".pwa-toast .pwa-update").dispatchEvent("click");
 await page.locator("#v2-marker").waitFor({ state: "attached", timeout: 10000 });
 check("accepting the update shows the new version", true);
 await other.waitForTimeout(500);
 check("a second open tab is not reloaded", await other.evaluate(() => window.stillHere === true));
+check("an update downloads only what changed", !requests.some((p) => /\.(mp3|png|woff2)$/.test(p)) && (await page.evaluate(async (u) => Boolean(await caches.match(u)), url + "audio/zz-test.mp3")), requests.filter((p) => /\.(mp3|png|woff2)$/.test(p)).join());
 const names = await page.evaluate(() => caches.keys());
 check("old files are removed, other projects' caches kept", names.length === 2 && names.includes("another-project"), names.join());
 check("no page errors", errors.length === 0, errors.join("; "));

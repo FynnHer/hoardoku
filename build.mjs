@@ -28,6 +28,7 @@ cpSync(game, out, {
   filter: (src) => src === game || !relative(game, src).split(sep).some((part) => SKIP.test(part)),
 });
 cpSync(join(here, "icons"), join(out, "icons"), { recursive: true });
+cpSync(join(here, "splash"), join(out, "splash"), { recursive: true });
 for (const f of ["pwa.js", "pwa.css"]) cpSync(join(here, "src", f), join(out, "pwa", f));
 
 const icon = (name, size, purpose) => ({ src: `icons/${name}.png`, sizes: `${size}x${size}`, type: "image/png", purpose });
@@ -43,6 +44,7 @@ writeFileSync(
       start_url: "./",
       scope: "./",
       display: "standalone",
+      orientation: "portrait",
       background_color: config.backgroundColor,
       theme_color: config.themeColor,
       categories: ["games", "puzzle"],
@@ -52,6 +54,12 @@ writeFileSync(
     2,
   ),
 );
+
+// iPhones only show a launch screen that matches their exact screen size.
+const splash = readdirSync(join(here, "splash")).filter((f) => f.endsWith(".png")).map((f) => {
+  const [, w, h, dpr] = /^(\d+)x(\d+)@(\d)\.png$/.exec(f);
+  return `  <link rel="apple-touch-startup-image" media="(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${dpr}) and (orientation: portrait)" href="splash/${f}">`;
+}).join("\n");
 
 // Add the tags to the page, replacing any the game already has.
 const escape = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -68,6 +76,7 @@ const tags = `
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="${escape(config.shortName)}">
+${splash}
   <link rel="stylesheet" href="pwa/pwa.css">
   <script src="pwa/pwa.js"></script>
 `;
@@ -77,15 +86,19 @@ writeFileSync(join(out, "index.html"), html);
 
 // List every file with its checksum, so the service worker can store the whole site.
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
-const files = walk(out).map((f) => {
+// Launch screens are left out: the phone fetches its own one when installing.
+const files = walk(out).filter((f) => !relative(out, f).startsWith("splash")).map((f) => {
   const body = readFileSync(f);
   return { path: relative(out, f).split(sep).join("/"), body, integrity: `sha256-${createHash("sha256").update(body).digest("base64")}` };
 }).sort((a, b) => (a.path < b.path ? -1 : 1));
-const list = files.map((f) => [f.path.split("/").map(encodeURIComponent).join("/"), f.integrity]);
-const version = createHash("sha256").update(JSON.stringify(list)).digest("hex").slice(0, 12);
+const entries = (some) => some.map((f) => [f.path.split("/").map(encodeURIComponent).join("/"), f.integrity]);
+const isSound = (f) => /\.(mp3|m4a|ogg|wav)$/i.test(f.path);
+const core = entries(files.filter((f) => !isSound(f)));
+const extras = entries(files.filter(isSound).sort((a, b) => a.body.length - b.body.length)); // Short effects before music.
+const version = createHash("sha256").update(JSON.stringify([core, extras])).digest("hex").slice(0, 12);
 writeFileSync(
   join(out, "sw.js"),
-  readFileSync(join(here, "src/sw.js"), "utf8").replace("__VERSION__", version).replace("__FILES__", () => JSON.stringify(list, null, 2)),
+  readFileSync(join(here, "src/sw.js"), "utf8").replace("__VERSION__", version).replace("__FILES__", () => JSON.stringify(core, null, 2)).replace("__EXTRAS__", () => JSON.stringify(extras, null, 2)),
 );
 
 const warnings = [];
@@ -98,6 +111,6 @@ for (const f of files) {
 if (!files.some((f) => /\.(html|m?js)$/.test(f.path) && !f.path.startsWith("pwa/") && f.body.includes("data-pwa-install"))) warnings.push("no element has data-pwa-install, so players won't see an install button");
 if (!files.some((f) => /\.(html|css|m?js)$/.test(f.path) && !f.path.startsWith("pwa/") && f.body.includes("safe-area-inset"))) warnings.push("no safe-area-inset spacing found, so the notch may cover part of the page");
 
-const kb = Math.round(files.reduce((n, f) => n + f.body.length, 0) / 1024);
-console.log(`Built ${out}\n  from ${game}\n  version ${version}, ${files.length} files, ${kb} KB stored for offline use`);
+const kb = (some) => Math.round(some.reduce((n, f) => n + f.body.length, 0) / 1024);
+console.log(`Built ${out}\n  from ${game}\n  version ${version}, ${core.length} files (${kb(files.filter((f) => !isSound(f)))} KB) needed to play offline, ${extras.length} sounds (${kb(files.filter(isSound))} KB) stored afterwards`);
 for (const w of warnings) console.warn(`  Warning: ${w}`);

@@ -2,14 +2,15 @@
 [data-slot='home'], [data-slot='win'], .social-share { display: grid; gap: 14px; }
 .social-card { display: grid; gap: 8px; padding: 16px; border-radius: 10px; background: var(--water); }
 .social-challenge { background: var(--sand); color: var(--ink); }
-.social-card summary { font-weight: 700; cursor: pointer; }
-details.social-card { display: block; }
-.social-card form { margin-top: 12px; }
+.social-form { display: grid; gap: 12px; }
 .social-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .social-button { flex: 1 1 130px; min-height: 48px; padding: 8px 14px; border-radius: 10px; background: var(--gold); color: var(--ink); font-size: 18px; font-weight: 800; }
 .social-share .social-button { flex-basis: auto; font-size: 17px; white-space: nowrap; }
 .social-quiet { background: none; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }
-.social-input { flex: 2 1 180px; min-width: 0; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--foam); color: var(--ink); font: inherit; }
+.social-input { flex: 2 1 180px; min-width: 0; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 10px; background: #fff7e0; color: var(--ink); font: inherit; box-shadow: inset 0 0 0 2px #a07846; }
 .social-time { font-size: 20px; font-weight: 800; }
-.social-card .social-status { margin-top: 8px; }
+.social-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.social-week li { padding: 5px 0; border-radius: 6px; box-shadow: inset 0 0 0 1px currentColor; text-align: center; font-weight: 700; }
+.social-week .found { background: var(--gold); color: var(--ink); box-shadow: none; }
 .social-status:empty { display: none; }
+@media (max-width: 359px) { .social-share .social-row { flex-wrap: nowrap; gap: 6px; } .social-share .social-button { padding: 8px; font-size: 16px; } }

@@ -17,7 +17,7 @@ function write(key, value) {
   }
 }
 
-export const settings = { autoMark: true, letters: false, ...read('settings', {}) };
+export const settings = { letters: false, performance: false, ...read('settings', {}) };
 export const saveSettings = () => write('settings', settings);
 
 export const getChoice = () => read('choice', { size: 8, difficulty: 'easy' });
@@ -58,4 +58,14 @@ export function recordWin(size, difficulty, timeMs, counts) {
     write('bests', bests);
   }
   return { best: bests[key] ?? null, previous, isRecord };
+}
+
+/* The hoard: how many of each kind were brought home, and their total worth. */
+export const getHoard = () => ({ counts: {}, worth: 0, ...read('hoard', {}) });
+export function addToHoard(kinds, worth) {
+  const hoard = getHoard();
+  for (const kind of kinds) hoard.counts[kind] = (hoard.counts[kind] ?? 0) + 1;
+  hoard.worth += worth;
+  write('hoard', hoard);
+  return hoard;
 }

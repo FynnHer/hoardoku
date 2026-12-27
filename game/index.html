@@ -26,11 +26,8 @@
     <path d="M20 25h8v6a4 4 0 0 1-8 0z" fill="#ffd766" stroke="#6b3416" stroke-width="1.500"/>
     <path d="M24 28v3" stroke="#3a1c10" stroke-width="2.200" stroke-linecap="round"/>
   </symbol>
-  <symbol id="pit" viewBox="0 0 48 48">
-    <ellipse cx="24" cy="26" rx="15" ry="12" fill="#fff" opacity=".45"/>
-    <ellipse cx="24" cy="25" rx="12" ry="9" fill="#0a2731"/>
-    <path d="M13.500 27c2-5 6-6.500 10.500-6.500S32.500 22 34.500 27c-1.500 4-5.500 7-10.500 7s-9-3-10.500-7z" fill="#1d4a58"/>
-  </symbol>
+  <symbol id="cross" viewBox="0 0 48 48"><path d="M13 13l22 22M35 13L13 35" fill="none" stroke="#fff" stroke-width="9.500" stroke-linecap="round"/></symbol>
+  <symbol id="wrong" viewBox="0 0 48 48"><path d="M12 12l24 24M36 12L12 36" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path d="M12 12l24 24M36 12L12 36" fill="none" stroke="#c3141f" stroke-width="9.500" stroke-linecap="round"/></symbol>
   <symbol id="skull" viewBox="0 0 48 48">
     <path d="M24 5c-10 0-17 6.500-17 16 0 6 3 9.500 6.500 11.500V38a4 4 0 0 0 4 4h13a4 4 0 0 0 4-4v-5.500C38 30.500 41 27 41 21 41 11.500 34 5 24 5z" fill="#fffaf0" stroke="#a31f2b" stroke-width="3"/>
     <ellipse cx="17" cy="22" rx="4.500" ry="5" fill="#a31f2b"/><ellipse cx="31" cy="22" rx="4.500" ry="5" fill="#a31f2b"/>
@@ -45,74 +42,124 @@
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 5.500v13M15.500 5.500v13"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4.500 9H14a5.500 5.500 0 0 1 0 11H9"/></symbol>
   <symbol id="i-hint" viewBox="0 0 24 24"><path d="M5 20l3-3M14.500 4.500l5 5M16 3l5 5-2 1.500-4.500-4.500zM15.500 6.500L7 13.500l3.500 3.500 7-8.500z"/></symbol>
-  <symbol id="i-help" viewBox="0 0 24 24"><path d="M8.500 9a3.500 3.500 0 1 1 5.200 3c-1.200.7-1.700 1.300-1.700 2.700M12 18.600v.1"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h7M17 7h3M4 17h3M13 17h7"/><circle cx="14" cy="7" r="2.800"/><circle cx="10" cy="17" r="2.800"/></symbol>
   <symbol id="i-clear" viewBox="0 0 24 24"><path d="M9 19h11M4.500 14.500L13 6l6 6-7 7H9z"/></symbol>
 </svg>
 
 <main id="home" class="screen">
   <header class="hero">
-    <svg class="hero-art" viewBox="0 0 400 250" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <rect width="400" height="250" fill="#0d2f3a"/>
-      <circle cx="312" cy="112" r="50" fill="#f6c260"/>
-      <path d="M0 150h400v100H0z" fill="#175062"/>
-      <path d="M262 158h100M276 167h72M290 176h44" stroke="#f2b134" stroke-width="4" stroke-linecap="round"/>
-      <g fill="#07202a" transform="translate(88 34) scale(.78)">
-        <path d="M236 134h92c-3 14-12 20-22 20h-48c-10 0-19-8-22-20z"/>
-        <path d="M260 134V58h3v76zM293 134V42h3.500v92zM326 135l24-14 1.500 2.500-24 14z"/>
-        <path d="M244 68c12 5 24 5 36 0 4 14 4 24 0 36-12-5-24-5-36 0 5-12 5-22 0-36zM275 56c13 5 27 5 40 0 4 16 4 34 0 50-13-5-27-5-40 0 5-16 5-34 0-50z"/>
-        <path d="M296 42c6-5 12 3 20-2v11c-8 5-14-3-20 2z"/>
-      </g>
-      <path d="M0 176c30-10 50-10 80 0s50 10 80 0 50-10 80 0 50 10 80 0 50-10 80 0v74H0z" fill="#1f6b7a"/>
-      <path d="M0 206c60-34 150-34 214 2 20 11 38 26 52 42H0z" fill="#e2b86a"/>
-      <path d="M0 216c60-30 140-28 196 6 16 9 28 18 38 28H0z" fill="#f0cf8a"/>
-      <path d="M46 212c6-40 4-70-10-98l8-2c16 30 20 60 14 100z" fill="#7a4524"/>
-      <g fill="#2f8f6b"><path d="M40 112C20 92 4 92-8 104c18-4 32 0 48 8zM40 112C34 88 18 78 2 78c16 8 28 18 38 34zM40 112c0-24 12-36 30-38-12 10-20 20-30 38z"/><path d="M40 112c16-20 34-22 50-10-20-2-34 2-50 10zM40 112c18-8 34-2 42 14-14-10-26-14-42-14zM40 112c-16-2-28 8-32 24 10-12 20-18 32-24z" fill="#3fae82"/></g>
-      <path d="M92 236c14-18 30-6 42-14" fill="none" stroke="#a31f2b" stroke-width="3.500" stroke-dasharray="7 7" stroke-linecap="round"/>
-      <use href="#chest" x="138" y="176" width="62" height="62"/>
+    <svg class="hero-art" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2f3a"/><stop offset=".6" stop-color="#1b4a5c"/><stop offset="1" stop-color="#c98a4b"/></linearGradient>
+        <radialGradient id="halo"><stop offset="0" stop-color="#ffe2a0" stop-opacity=".75"/><stop offset="1" stop-color="#ffe2a0" stop-opacity="0"/></radialGradient>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b7180"/><stop offset="1" stop-color="#0b2f3b"/></linearGradient>
+        <linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9c27c"/><stop offset="1" stop-color="#8a5a30"/></linearGradient>
+        <radialGradient id="gleam"><stop offset="0" stop-color="#ffd766" stop-opacity=".9"/><stop offset="1" stop-color="#ffd766" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="400" height="200" fill="url(#sky)"/>
+      <g fill="#fdf3d3"><circle cx="30" cy="112" r="1.200"/><circle cx="70" cy="20" r="1"/><circle cx="118" cy="98" r="1.300"/><circle cx="160" cy="14" r="1.200"/><circle cx="196" cy="108" r="1"/><circle cx="238" cy="26" r="1.500"/><circle cx="286" cy="16" r="1"/><circle cx="352" cy="30" r="1.400"/><circle cx="384" cy="78" r="1.100"/><circle cx="222" cy="76" r="1"/><circle cx="14" cy="52" r="1"/></g>
+      <circle cx="304" cy="118" r="108" fill="url(#halo)"/>
+      <circle cx="304" cy="118" r="52" fill="#ffe3a3"/>
+      <g fill="#e9bf73" opacity=".55"><circle cx="284" cy="96" r="9"/><circle cx="326" cy="104" r="6"/><circle cx="318" cy="86" r="4"/><circle cx="272" cy="120" r="5"/></g>
+      <g class="clouds" fill="#f4d9a5" opacity=".3"><path d="M150 128c20-9 44-4 56-9 16-6 32 2 40 7 14-3 26 1 34 6H140z"/><path d="M330 74c14-7 28-3 38-7 12-4 24 2 32 6v7h-76z"/></g>
+      <path d="M0 176l22-10 16-20 14 6 12-14 18 16 20 8 26 14z" fill="#143946"/>
+      <path d="M0 172h400v128H0z" fill="url(#sea)"/>
+      <path class="glint" d="M262 180h84M274 188h64M256 197h92M282 206h48M270 216h70" stroke="#ffe3a3" stroke-width="2.500" stroke-linecap="round" stroke-dasharray="22 7 34 9" opacity=".8"/>
+      <g class="ship"><g transform="translate(86 52) scale(.8)">
+        <path d="M260 134V54h3v80zM293 134V38h3.500v96zM326 135l28-17 1.500 2.500-28 17z" fill="#1a0f0a"/>
+        <path d="M262 54L236 130M295 38l36 96M262 54l33-16" stroke="#1a0f0a" fill="none"/>
+        <path d="M244 64c12 5 24 5 36 0 4 11 4 18 0 27-12-5-24-5-36 0 4-9 4-16 0-27zM246 96c11 4 21 4 32 0 4 9 3 17 0 25-11-4-21-4-32 0 3-8 4-16 0-25zM277 50c12 5 24 5 36 0 4 11 4 18 0 28-12-5-24-5-36 0 4-10 4-17 0-28zM275 83c13 5 27 5 40 0 4 13 4 24 0 36-13-5-27-5-40 0 5-12 5-23 0-36z" fill="#3a1a17"/>
+        <path d="M296 38c6-5 12 3 22-2v12c-9 5-15-3-22 2z" fill="#0b0b0d"/><circle cx="307" cy="43" r="2.300" fill="#f5ead0"/>
+        <path d="M228 122h18v8h72l14-4c-2 18-11 28-26 28h-50c-14 0-26-10-28-32z" fill="#2a1510"/>
+        <path d="M232 134h94" stroke="#c98a4b" stroke-width="1.500"/>
+        <g fill="#ffc34d"><path d="M234 126h4v4h-4zM241 126h4v4h-4z"/><circle cx="256" cy="142" r="2.200"/><circle cx="270" cy="143" r="2.200"/><circle cx="284" cy="143" r="2.200"/><circle cx="298" cy="142" r="2.200"/></g>
+      </g></g>
+      <g class="tentacles" fill="#6b2f52" stroke="#2c0f26" stroke-width="2"><path d="M250 240c-10-40-24-52-12-86 4-12 18-8 14 2-3 8-8 6-8 12 0 18 22 34 26 72z"/><path d="M348 240c12-36 30-46 20-84-4-14-20-10-15 1 3 7 8 6 7 12-3 20-26 34-32 71z"/><path d="M296 240c-6-30-22-46-8-66 8-10 18-1 11 6-10 10 14 26 17 60z"/></g>
+      <path class="wave w1" d="M-80 206c22-9 40-9 60 0s40 9 60 0 40-9 60 0s40 9 60 0 40-9 60 0s40 9 60 0 40-9 60 0s40 9 60 0 40-9 60 0s40 9 60 0 40-9 60 0s40 9 60 0 40-9 60 0v100H-80z" fill="#1f6473"/>
+      <path class="wave w2" d="M-80 224c22-10 40-10 60 0s40 10 60 0 40-10 60 0s40 10 60 0 40-10 60 0s40 10 60 0 40-10 60 0s40 10 60 0 40-10 60 0s40 10 60 0 40-10 60 0s40 10 60 0 40-10 60 0v90H-80z" fill="#174f5e"/>
+      <path d="M0 236c60-30 158-26 226 12 26 15 44 32 58 52H0z" fill="#d9f0e6" opacity=".55"/>
+      <path d="M0 242c60-30 150-26 216 12 24 14 42 28 54 46H0z" fill="url(#sand)"/>
+      <g fill="#8a5a30" opacity=".5"><circle cx="24" cy="262" r="1.500"/><circle cx="60" cy="280" r="1.300"/><circle cx="96" cy="250" r="1.200"/><circle cx="210" cy="280" r="1.500"/><circle cx="122" cy="286" r="1.300"/><circle cx="74" cy="244" r="1.200"/><circle cx="190" cy="262" r="1.200"/></g>
+      <g transform="translate(-6 42)"><path d="M36 214c10-42 10-72-2-100l9-2c14 32 16 62 8 102z" fill="#3c2114"/><path d="M38 200l14 2M40 184l13 1M42 168l11 0M42 152l10-2M40 136l9-3" stroke="#1f100a" stroke-width="1.500"/><g class="palm" fill="#123f35"><path d="M40 112C20 92 4 92-8 104c18-4 32 0 48 8zM40 112C34 88 18 78 2 78c16 8 28 18 38 34zM40 112c0-24 12-36 30-38-12 10-20 20-30 38z"/><path d="M40 112c16-20 34-22 50-10-20-2-34 2-50 10zM40 112c18-8 34-2 42 14-14-10-26-14-42-14zM40 112c-16-2-28 8-32 24 10-12 20-18 32-24z" fill="#1c5a48"/></g></g>
+      <path d="M84 282c14-18 34-6 48-18" fill="none" stroke="#8e1b25" stroke-width="4" stroke-dasharray="8 7" stroke-linecap="round"/>
+      <circle class="gleam" cx="172" cy="244" r="46" fill="url(#gleam)"/>
+      <use href="#chest" x="138" y="216" width="68" height="68"/>
     </svg>
+    <button id="ship" tabindex="-1" aria-hidden="true"></button>
     <h1>Hoardoku</h1>
   </header>
 
   <div class="home-body">
-    <button id="continue" class="continue" hidden>
-      <svg aria-hidden="true"><use href="#chest"/></svg>
-      <span><b>Continue your map</b><small id="continue-info"></small></span>
-    </button>
-
-    <div data-slot="home"></div>
-
-    <section class="setup" aria-labelledby="setup-title">
-      <h2 id="setup-title">New map</h2>
-      <fieldset><legend>Size</legend><div class="chips" id="sizes"></div></fieldset>
-      <fieldset><legend>Ultra</legend><div class="chips" id="ultra-sizes"></div></fieldset>
-      <fieldset><legend>Difficulty</legend><div class="chips" id="difficulties"></div></fieldset>
-      <p id="setup-note" class="note"></p>
-      <button id="start" class="primary">Set sail</button>
+    <section class="view" id="view-play" role="tabpanel" aria-labelledby="tab-play">
+      <button id="continue" class="continue" hidden>
+        <svg aria-hidden="true"><use href="#chest"/></svg>
+        <span><b>Continue your map</b><small id="continue-info"></small></span>
+      </button>
+      <button id="sail" class="primary">Set sail</button>
+      <button id="open-custom" class="quiet">Choose size and difficulty</button>
     </section>
 
-    <nav class="links">
-      <button id="open-help">How to play</button>
-      <button id="open-log">Best times</button>
-      <button id="open-settings">Settings</button>
-      <button data-pwa-install hidden>Install app</button>
-    </nav>
+    <section class="view" id="view-daily" role="tabpanel" aria-labelledby="tab-daily" hidden>
+      <div data-slot="home"></div>
+    </section>
+
+    <section class="view" id="view-hoard" role="tabpanel" aria-labelledby="tab-hoard" hidden>
+      <div class="paper">
+        <h2 id="rank-name"></h2>
+        <span class="meter" id="rank-bar"></span>
+        <p id="hoard-info"></p>
+        <ul id="hoard-grid" class="hoard-grid"></ul>
+        <p id="hoard-note" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="view" id="view-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+      <div class="paper">
+        <h2>Best times</h2>
+        <table id="log-table"></table>
+        <p id="log-info"></p>
+      </div>
+      <div class="pair">
+        <button id="open-help" class="quiet">How to play</button>
+        <button id="open-settings" class="quiet">Settings</button>
+        <button data-pwa-install hidden class="quiet">Install app</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-play" data-tab="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16h18c-1 3-3 5-6 5H9c-3 0-5-2-6-5zM12 16V3M12 4c5 1 7 4 7 9h-7M10 6c-3 1-5 4-5 7h5"/></svg>Play</button>
+    <button role="tab" id="tab-daily" data-tab="daily"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM5 9h14M9 2v4M15 2v4M9.500 12.500l5 5M14.500 12.500l-5 5"/></svg>Daily</button>
+    <button role="tab" id="tab-hoard" data-tab="hoard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11c0-5 3-7 9-7s9 2 9 7v9H3zM3 11h18M10 11v4h4v-4"/></svg>Hoard</button>
+    <button role="tab" id="tab-log" data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h13a1 1 0 0 1 1 1v17H7a2 2 0 0 1-2-2zM5 18.500A2 2 0 0 1 7 17h12M9 7h6M9 11h6"/></svg>Log</button>
   </div>
 </main>
 
 <main id="game" class="screen" hidden>
   <header class="bar">
-    <button class="icon" id="leave" aria-label="Back to start"><svg><use href="#i-back"/></svg></button>
+    <div class="bar-side">
+      <button class="icon" id="leave" aria-label="Back to start"><svg><use href="#i-back"/></svg></button>
+    </div>
     <div class="bar-mid">
       <div id="level-title"></div>
       <div id="clock" role="timer">0:00</div>
     </div>
-    <button class="icon" id="pause" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+    <div class="bar-side">
+      <button class="icon" data-audio-mute aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="loud" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="muted" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+      <button class="icon" id="pause" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+    </div>
   </header>
 
   <div class="status">
     <div id="tracker" class="tracker" aria-hidden="true"></div>
     <div id="lives" class="lives" role="img"></div>
   </div>
+
+  <ul class="rule-strip" aria-label="Rules">
+    <li><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M1 1h18v9h-9v19H1z" fill="#c9562f"/><path d="M19 1h10v28H10V10h9z" fill="#4f8296"/><g fill="#f6cd74" stroke="#2b170d" stroke-width="1.500"><circle cx="6" cy="15" r="3.500"/><circle cx="21" cy="21" r="3.500"/></g></svg>One in each colour</li>
+    <li><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M1 11h28v8H1zM11 1h8v28h-8z" fill="#c9a566"/><path d="M1 1h28v28H1zM11 1v28M19 1v28M1 11h28M1 19h28" fill="none" stroke="#6b4122"/><circle cx="15" cy="15" r="3.800" fill="#f6cd74" stroke="#2b170d" stroke-width="1.500"/></svg>One in each row and column</li>
+    <li><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M1 1h28v28H1zM11 1v28M19 1v28M1 11h28M1 19h28" fill="none" stroke="#6b4122"/><path d="M4 4l4 4M8 4L4 8M13 4l4 4M17 4l-4 4M22 4l4 4M26 4l-4 4M4 13l4 4M8 13l-4 4M22 13l4 4M26 13l-4 4M4 22l4 4M8 22l-4 4M13 22l4 4M17 22l-4 4M22 22l4 4M26 22l-4 4" stroke="#8e1b25" stroke-width="1.700"/><circle cx="15" cy="15" r="3.800" fill="#f6cd74" stroke="#2b170d" stroke-width="1.500"/></svg>None may touch</li>
+  </ul>
 
   <div class="board-wrap">
     <div id="board" class="board" role="grid" aria-label="Treasure map"></div>
@@ -129,25 +176,30 @@
     <button id="undo"><svg aria-hidden="true"><use href="#i-undo"/></svg><span>Undo</span></button>
     <button id="hint"><svg aria-hidden="true"><use href="#i-hint"/></svg><span>Hint</span><b id="hint-count"></b></button>
     <button id="clear"><svg aria-hidden="true"><use href="#i-clear"/></svg><span>Clear marks</span></button>
-    <button id="help"><svg aria-hidden="true"><use href="#i-help"/></svg><span>Rules</span></button>
+    <button id="game-settings"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
   </div>
 </main>
 
 <dialog id="win" class="sheet" aria-labelledby="win-title">
   <div class="coins" aria-hidden="true"></div>
-  <svg class="sheet-art" aria-hidden="true"><use href="#chest"/></svg>
   <h2 id="win-title">Hoard found</h2>
   <p id="win-time" class="big-time"></p>
   <p id="win-info"></p>
+  <ul id="haul" class="haul"></ul>
+  <span class="meter" id="haul-bar"></span>
+  <p id="haul-text"></p>
   <div data-slot="win"></div>
   <button id="win-next" class="primary">Next map</button>
+  <button id="win-harder" class="plain"></button>
   <button id="win-home" class="plain">Back to start</button>
 </dialog>
 
 <dialog id="lose" class="sheet" aria-labelledby="lose-title">
   <svg class="sheet-art" aria-hidden="true"><use href="#skull"/></svg>
   <h2 id="lose-title">Out of coins</h2>
-  <p>Three wrong digs and the crew has turned back. You can try this map again, but only a first try counts for best times.</p>
+  <p id="lose-reason"></p>
+  <p id="lose-target"></p>
+  <p>You can try this map again, but only a first try counts for best times.</p>
   <button id="lose-retry" class="primary">Try this map again</button>
   <button id="lose-next" class="plain">New map</button>
   <button id="lose-home" class="plain">Back to start</button>
@@ -163,31 +215,46 @@
   </ul>
   <h3>Controls</h3>
   <ul>
-    <li><b>Tap once</b> to mark a field as empty.</li>
-    <li><b>Tap again</b> to dig for treasure there. A wrong dig costs one of your three coins.</li>
-    <li><b>Drag</b> to mark many fields. Start on a mark to erase instead.</li>
-    <li><b>Hold</b> a mark to remove just that one.</li>
+    <li><b>Tap</b> a field to cross it out. Tap the cross to remove it.</li>
+    <li><b>Double tap</b> to dig for treasure. A wrong dig costs one of your three coins.</li>
+    <li><b>Swipe</b> to cross out many fields. Start on a cross to erase instead.</li>
   </ul>
   <p>You never have to guess. Each hint adds 20 seconds to your time.</p>
   <form method="dialog"><button class="primary">Got it</button></form>
 </dialog>
 
-<dialog id="log" class="sheet" aria-labelledby="log-title">
-  <h2 id="log-title">Best times</h2>
-  <div class="table-wrap"><table id="log-table"></table></div>
-  <p id="log-info"></p>
-  <form method="dialog"><button class="primary">Close</button></form>
-</dialog>
-
 <dialog id="settings" class="sheet" aria-labelledby="settings-title">
   <h2 id="settings-title">Settings</h2>
-  <label class="switch"><span><b>Mark for me</b><small>When you find a treasure, mark every field it rules out.</small></span><input type="checkbox" data-setting="autoMark"></label>
   <label class="switch"><span><b>Letters on colours</b><small>Helps if some colours look alike.</small></span><input type="checkbox" data-setting="letters"></label>
   <div data-slot="settings"></div>
+  <label class="switch"><span><b>Performance mode</b><small>For racing the clock: flat colours, no animations, no distractions.</small></span><input type="checkbox" data-setting="performance"></label>
+  <button id="settings-help" class="plain">How to play</button>
   <form method="dialog"><button class="primary">Done</button></form>
+</dialog>
+
+<dialog id="custom" class="sheet" aria-labelledby="custom-title">
+  <h2 id="custom-title">Choose your map</h2>
+  <div class="setup">
+      <div class="size-row">
+        <fieldset><legend>Size</legend><div class="chips" id="sizes"></div></fieldset>
+        <fieldset class="ultra"><legend>Ultra</legend><div class="chips" id="ultra-sizes"></div></fieldset>
+      </div>
+      <fieldset><legend>Difficulty</legend><div class="chips" id="difficulties"></div></fieldset>
+      <p id="setup-note" class="note"></p>
+      <button id="start" class="primary">Play</button>
+  </div>
+  <form method="dialog"><button class="plain">Cancel</button></form>
+</dialog>
+
+<dialog id="secret" class="sheet" aria-labelledby="secret-title">
+  <div id="secret-art" class="sheet-art"></div>
+  <h2 id="secret-title">You woke the kraken</h2>
+  <p>It let the ship go, and left something in your hoard.</p>
+  <form method="dialog"><button class="primary">Back away slowly</button></form>
 </dialog>
 
 <script type="module" src="js/app.js"></script>
 <script type="module" src="js/social.js"></script>
+<script type="module" src="audio/audio.js"></script>
 </body>
 </html>

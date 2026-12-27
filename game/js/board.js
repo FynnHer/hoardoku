@@ -1,3 +1,5 @@
+import { paintChart } from './chart.js';
+
 /** Draws the map and turns touches into cell actions. Knows no game rules. */
 
 export const EMPTY = 0;
@@ -5,25 +7,25 @@ export const MARK = 1;
 export const CHEST = 2;
 export const SKULL = 3;
 
-const SYMBOL = { [MARK]: 'pit', [CHEST]: 'chest', [SKULL]: 'skull' };
+const SYMBOL = { [MARK]: 'cross', [CHEST]: 'chest', [SKULL]: 'wrong' };
 const STATE_NAME = ['unknown', 'marked empty', 'treasure', 'wrong dig'];
-const HOLD_MS = 450;
 
+/* Flat and far apart, and all dark enough for a white cross. */
 const PALETTE = [
-  ['red', '#e0604f'],
-  ['yellow', '#f5cf52'],
-  ['blue', '#5a9be0'],
-  ['green', '#67b86a'],
-  ['pink', '#f5a6c4'],
-  ['purple', '#8a6fc9'],
-  ['orange', '#ef9440'],
-  ['white', '#f3ecdc'],
-  ['turquoise', '#5fcfc4'],
-  ['brown', '#9c7153'],
-  ['grey', '#93a3ac'],
-  ['lime', '#c3dc6a'],
-  ['magenta', '#c057a0'],
-  ['navy', '#40618f'],
+  ['red', '#d8504c'],
+  ['yellow', '#e9b92f'],
+  ['dark blue', '#4a5f9e'],
+  ['green', '#6cbf5b'],
+  ['pink', '#f79cc0'],
+  ['light blue', '#5fb9ef'],
+  ['brown', '#9a6844'],
+  ['magenta', '#b8529f'],
+  ['orange', '#f0893a'],
+  ['teal', '#1f8f86'],
+  ['grey', '#8d99a3'],
+  ['violet', '#8f6fe0'],
+  ['black', '#3b3a44'],
+  ['olive', '#94943a'],
 ];
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -62,56 +64,46 @@ function assignColours(size, regions) {
   return colour;
 }
 
-/** Outline between regions as one SVG path, in cell units. */
-function borderPath(size, regions) {
-  let d = '';
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      const a = r * size + c;
-      if (c < size - 1 && regions[a] !== regions[a + 1]) d += `M${c + 1} ${r}v1`;
-      if (r < size - 1 && regions[a] !== regions[a + size]) d += `M${c} ${r + 1}h1`;
-    }
-  }
-  return d;
-}
-
 /**
- * handlers: tap(cell), stroke(cell, value, first) while dragging,
- * strokeEnd(), erase(cell) on hold, stateOf(cell).
+ * handlers: tap(cell), dig(cell) from the keyboard, stroke(cell, value, first) while dragging,
+ * strokeEnd(), stateOf(cell). treasureArt(cell) gives the
+ * drawing of what was found there.
  */
 export function createBoard(root, handlers) {
   let size = 0;
   let regions = [];
   let colours = [];
   let cells = [];
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
 
-  function show(level, letters) {
+  function redraw() {
+    if (cells.length) paintChart(canvas, size, regions, colourOf);
+  }
+
+  function show(level, options) {
     ({ size, regions } = level);
     colours = assignColours(size, regions);
     root.style.setProperty('--n', size);
-    root.classList.toggle('letters', letters);
+    root.classList.remove('won');
+    root.classList.toggle('letters', options.letters);
     cells = regions.map((g, a) => {
       const cell = document.createElement('div');
       cell.className = 'cell';
       cell.setAttribute('role', 'gridcell');
       cell.tabIndex = a === 0 ? 0 : -1;
-      cell.style.backgroundColor = PALETTE[colours[g]][1];
       cell.dataset.letter = String.fromCharCode(65 + colours[g]);
       return cell;
     });
-    root.replaceChildren(...cells);
-    const lines = Array.from({ length: size - 1 }, (_, i) => `M0 ${i + 1}h${size}M${i + 1} 0v${size}`).join('');
-    root.insertAdjacentHTML(
-      'beforeend',
-      `<svg class="lines" viewBox="0 0 ${size} ${size}" aria-hidden="true"><path class="thin" d="${lines}"/><path class="thick" d="${borderPath(size, regions)}"/></svg>`,
-    );
+    root.replaceChildren(canvas, ...cells);
+    redraw();
     cells.forEach((_, a) => paint(a, EMPTY));
   }
 
   function paint(a, state) {
     const cell = cells[a];
     cell.dataset.state = state;
-    cell.innerHTML = state === EMPTY ? '' : `<svg aria-hidden="true"><use href="#${SYMBOL[state]}"/></svg>`;
+    cell.innerHTML = state === EMPTY ? '' : (state === CHEST && handlers.treasureArt(a)) || `<svg aria-hidden="true"><use href="#${SYMBOL[state]}"/></svg>`;
     const row = Math.floor(a / size) + 1;
     cell.setAttribute('aria-label', `Row ${row}, column ${(a % size) + 1}, ${colourName(regions[a])}, ${STATE_NAME[state]}`);
   }
@@ -129,10 +121,34 @@ export function createBoard(root, handlers) {
     });
   }
 
-  function shake(a) {
-    cells[a].classList.remove('shake');
+  function shake(a, how = 'shake') {
+    cells[a].classList.remove(how);
     void cells[a].offsetWidth;
-    cells[a].classList.add('shake');
+    cells[a].classList.add(how);
+    cells[a].addEventListener('animationend', () => cells[a]?.classList.remove(how), { once: true });
+  }
+
+  /** The moment a treasure comes out of the ground. */
+  function unearth(a, rarity) {
+    const cell = cells[a];
+    cell.classList.add('fresh', `r${rarity}`);
+    const dirt = Array.from({ length: 9 }, (_, i) => {
+      const angle = Math.PI * (1.08 + (i / 8) * 0.84);
+      const far = 70 + Math.random() * 70;
+      return `<i style="--x:${Math.round(Math.cos(angle) * far)}%;--y:${Math.round(Math.sin(angle) * far)}%"></i>`;
+    });
+    cell.insertAdjacentHTML('beforeend', `<span class="dirt">${dirt.join('')}</span>`);
+    setTimeout(() => {
+      cell.classList.remove('fresh');
+      cell.querySelector('.dirt')?.remove();
+    }, 1000);
+  }
+
+  /** Treasures hop one after the other, top to bottom. */
+  function celebrate() {
+    let i = 0;
+    for (const cell of cells) if (cell.dataset.state === String(CHEST)) cell.style.setProperty('--hop', `${i++ * 70}ms`);
+    root.classList.add('won');
   }
 
   /* Touch, mouse and pen */
@@ -146,22 +162,12 @@ export function createBoard(root, handlers) {
     return r >= 0 && c >= 0 && r < size && c < size ? r * size + c : -1;
   }
 
-  function endPress() {
-    clearTimeout(press?.timer);
-    press = null;
-  }
-
   root.addEventListener('pointerdown', (e) => {
     if (press || e.button > 0) return;
     const cell = cellAt(e.clientX, e.clientY);
     if (cell < 0) return;
     root.setPointerCapture(e.pointerId);
     press = { id: e.pointerId, start: cell, x: e.clientX, y: e.clientY, last: cell, value: null };
-    press.timer = setTimeout(() => {
-      if (!press || press.value !== null || handlers.stateOf(cell) !== MARK) return;
-      handlers.erase(cell);
-      endPress();
-    }, HOLD_MS);
   });
 
   root.addEventListener('pointermove', (e) => {
@@ -172,7 +178,6 @@ export function createBoard(root, handlers) {
       const cell = cellAt(press.x + ((e.clientX - press.x) * i) / steps, press.y + ((e.clientY - press.y) * i) / steps);
       if (cell < 0 || cell === press.last) continue;
       if (press.value === null) {
-        clearTimeout(press.timer);
         press.value = handlers.stateOf(press.start) === MARK ? EMPTY : MARK;
         handlers.stroke(press.start, press.value, true);
       }
@@ -186,14 +191,14 @@ export function createBoard(root, handlers) {
   root.addEventListener('pointerup', (e) => {
     if (!press || e.pointerId !== press.id) return;
     const { start, value } = press;
-    endPress();
+    press = null;
     if (value === null) handlers.tap(start);
     else handlers.strokeEnd();
   });
 
   root.addEventListener('pointercancel', () => {
     if (press && press.value !== null) handlers.strokeEnd();
-    endPress();
+    press = null;
   });
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -210,15 +215,21 @@ export function createBoard(root, handlers) {
         cells[a + move].tabIndex = 0;
         cells[a + move].focus();
       }
-    } else if (e.key === 'Enter' || e.key === ' ') {
+    } else if (e.key === ' ') {
       handlers.tap(a);
-    } else if (e.key === 'Backspace' || e.key === 'Delete') {
-      if (handlers.stateOf(a) === MARK) handlers.erase(a);
+    } else if (e.key === 'Enter') {
+      handlers.dig(a);
     } else {
       return;
     }
     e.preventDefault();
   });
 
-  return { show, paint, highlight, shake, colourName, colourOf };
+  let width = 0; // repaint when the board changes size
+  new ResizeObserver(() => {
+    if (root.clientWidth && root.clientWidth !== width) redraw();
+    width = root.clientWidth;
+  }).observe(root);
+
+  return { show, paint, highlight, shake, unearth, celebrate, colourName, colourOf };
 }

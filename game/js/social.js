@@ -1,6 +1,6 @@
 // The Daily and Challenge parts of the interface: fills the "home" and "win" slots.
 import { dateKey, dailySpec, dailyDateOf, createDailyLog } from './daily.js';
-import { challengeUrl, readChallenge, readPastedChallenge, formatTime, shareLink, copyLink } from './challenge.js';
+import { challengeUrl, readChallenge, readPastedChallenge, formatTime, describeRun, compareRuns, ordinal, shareLink, copyLink } from './challenge.js';
 import { startLevel, onWin } from './hooks.js';
 
 const log = createDailyLog({
@@ -33,10 +33,11 @@ function niceDate(key) {
 
 function play(spec, target = null) {
   const daily = dailyDateOf(spec);
+  const goal = target ? `beat ${formatTime(target.ms)}` : '';
   startLevel({
     ...spec,
     mode: daily ? 'daily' : 'challenge',
-    title: daily ? `Treasure of the day, ${niceDate(daily)}` : 'Challenge',
+    title: daily ? `Treasure of the day, ${goal || niceDate(daily)}` : `Challenge${goal && `: ${goal}`}`,
     meta: { startedKey: dateKey(), target },
   });
 }
@@ -46,26 +47,38 @@ function dropChallenge() {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 }
 
-function shareButtons(spec, ms) {
-  const url = challengeUrl(location.href, spec, ms);
+function openSheet(title, ...content) {
+  const close = el('button', { type: 'button', className: 'plain', textContent: 'Close', onclick: () => sheet.close() });
+  const sheet = el('dialog', { className: 'sheet', onclose: () => sheet.remove() }, el('h2', { textContent: title }), ...content, close);
+  sheet.setAttribute('aria-label', title);
+  document.body.append(sheet);
+  sheet.showModal();
+  return sheet;
+}
+
+function shareButtons(spec, run) {
+  const url = challengeUrl(location.href, spec, run);
   const daily = dailyDateOf(spec);
-  const what = daily ? `the Hoardoku treasure of the day (${niceDate(daily)})` : `this ${spec.difficulty} ${spec.size} × ${spec.size} Hoardoku`;
-  const text = `I found ${what} in ${formatTime(ms)}. Can you beat me?`;
-  const status = el('p', { className: 'social-status', role: 'status' });
-  const byHand = el('input', { className: 'social-input', readOnly: true, hidden: true, value: url });
-  byHand.setAttribute('aria-label', 'Challenge link');
+  const text = `${daily ? `Hoardoku, ${niceDate(daily)}` : 'Hoardoku'} (${describe(spec)}): ${describeRun(run)}. Can you beat me?`;
+  const copy = el('button', { type: 'button', className: 'social-button social-quiet', textContent: 'Copy link' });
+  copy.onclick = async () => show(await copyLink(url));
+  // The button itself reports success, so the layout never grows.
   const show = (outcome) => {
-    status.textContent = { shared: '', cancelled: '', copied: 'Link copied.', manual: 'Copy this link:' }[outcome];
-    byHand.hidden = outcome !== 'manual';
-    if (outcome === 'manual') byHand.select();
+    if (outcome === 'copied') {
+      copy.textContent = 'Copied';
+      setTimeout(() => { copy.textContent = 'Copy link'; }, 2000);
+    } else if (outcome === 'manual') {
+      const byHand = el('input', { className: 'social-input', readOnly: true, value: url });
+      byHand.setAttribute('aria-label', 'Challenge link');
+      openSheet('Copy this link', byHand);
+      byHand.select();
+    }
   };
   return el('div', { className: 'social-share' },
     el('div', { className: 'social-row' },
       el('button', { type: 'button', className: 'social-button', textContent: 'Challenge a friend',
         onclick: async () => show(await shareLink({ title: 'Hoardoku', text, url })) }),
-      el('button', { type: 'button', className: 'social-button social-quiet', textContent: 'Copy link',
-        onclick: async () => show(await copyLink(url)) })),
-    status, byHand);
+      copy));
 }
 
 function challengeCard() {
@@ -75,14 +88,24 @@ function challengeCard() {
   if (challenge.error) {
     return el('section', { className: 'social-card' }, el('p', { textContent: LINK_ERRORS[challenge.error] }), close);
   }
-  const { spec, ms } = challenge;
+  const { spec, run } = challenge;
   const daily = dailyDateOf(spec);
   return el('section', { className: 'social-card social-challenge' },
     el('h2', { textContent: 'You have been challenged' }),
-    el('p', { textContent: `${daily ? `Treasure of the day, ${niceDate(daily)}: ` : ''}${describe(spec)}.${ms ? ` Time to beat: ${formatTime(ms)}.` : ''}` }),
+    el('p', { textContent: `${daily ? `Treasure of the day, ${niceDate(daily)}: ` : ''}${describe(spec)}.${run ? ` Time to beat: ${describeRun(run)}.` : ''}` }),
     el('div', { className: 'social-row' },
-      el('button', { type: 'button', className: 'social-button', textContent: 'Accept', onclick: () => play(spec, ms) }),
+      el('button', { type: 'button', className: 'social-button', textContent: 'Accept', onclick: () => play(spec, run) }),
       close));
+}
+
+function weekRow(today) {
+  return el('ol', { className: 'social-week' }, ...log.week(today).map(({ key, result }) => {
+    const [y, m, d] = key.split('-').map(Number);
+    const letter = new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'narrow' });
+    const day = el('li', { className: result ? 'found' : '', textContent: letter });
+    day.setAttribute('aria-label', `${niceDate(key)}: ${result ? describeRun(result) : 'not found'}`);
+    return day;
+  }));
 }
 
 function dailyCard() {
@@ -93,18 +116,21 @@ function dailyCard() {
   return el('section', { className: 'social-card' },
     el('h2', { textContent: 'Treasure of the day' }),
     el('p', { textContent: `${niceDate(today)}: ${describe(spec)}. The same map for everyone.` }),
-    done ? el('p', { className: 'social-time', textContent: `Your time: ${formatTime(done.ms)}` }) : null,
+    done ? el('p', { className: 'social-time', textContent: `${done.tries > 1 ? 'Found' : 'Your time'}: ${describeRun(done)}` }) : null,
+    weekRow(today),
     streak ? el('p', { textContent: `Streak: ${days(streak)}. Best: ${days(log.bestStreak())}.` }) : null,
-    done ? shareButtons(spec, done.ms) : el('button', { type: 'button', className: 'social-button',
+    done ? shareButtons(spec, done) : el('button', { type: 'button', className: 'social-button',
       textContent: 'Play today’s map', onclick: () => play(dailySpec(dateKey())) }));
 }
 
-function pasteCard() {
+// Installed iPhone apps never receive tapped links, so a link can also be pasted.
+function openPasteSheet() {
   const input = el('input', { className: 'social-input', type: 'text', placeholder: 'Paste the link here', autocomplete: 'off' });
   input.setAttribute('aria-label', 'Challenge link from a friend');
   const status = el('p', { className: 'social-status', role: 'status' });
-  const form = el('form', { className: 'social-row' }, input,
-    el('button', { className: 'social-button social-quiet', textContent: 'Open' }));
+  const form = el('form', { className: 'social-form' }, input, status,
+    el('button', { className: 'primary', textContent: 'Open challenge' }));
+  const sheet = openSheet('Paste a challenge link', form);
   form.onsubmit = (e) => {
     e.preventDefault();
     const found = readPastedChallenge(input.value);
@@ -113,38 +139,37 @@ function pasteCard() {
       return;
     }
     challenge = found;
+    sheet.close();
     renderHome();
-    slot('home').scrollIntoView({ block: 'start' });
   };
-  return el('details', { className: 'social-card' }, el('summary', { textContent: 'Got a challenge link?' }), form, status);
 }
 
+// One card at a time, because no screen may scroll. The daily returns after Dismiss or a win.
 function renderHome() {
-  slot('home')?.replaceChildren(...[challengeCard(), dailyCard(), pasteCard()].filter(Boolean));
+  slot('home')?.replaceChildren(
+    challengeCard() ?? dailyCard(),
+    el('button', { type: 'button', className: 'quiet', textContent: 'Got a challenge link?', onclick: openPasteSheet }),
+  );
 }
 
-function renderWin({ size, difficulty, seed, meta, timeMs }) {
+function renderWin({ size, difficulty, seed, meta, timeMs, attempt, mistakes, hintsUsed }) {
   const spec = { size, difficulty, seed };
+  const run = { ms: timeMs, tries: attempt, mistakes, hints: hintsUsed };
   const lines = [];
-  let shareMs = timeMs;
-  const target = meta?.target;
-  if (target) {
-    const gap = Math.floor(target / 1000) - Math.floor(timeMs / 1000);
-    if (gap > 0) lines.push(`You beat your friend’s ${formatTime(target)} by ${formatTime(gap * 1000)}.`);
-    else if (gap === 0) lines.push(`A tie with your friend at ${formatTime(target)}.`);
-    else lines.push(`Your friend’s ${formatTime(target)} still stands, by ${formatTime(-gap * 1000)}.`);
-  }
+  let shared = run;
+  if (meta?.target) lines.push(compareRuns(run, meta.target));
   const daily = dailyDateOf(spec);
   if (daily) {
-    const { result, first, saved } = log.record(daily, timeMs, meta?.startedKey ?? dateKey());
-    shareMs = result.ms;
-    if (!first) lines.push(`Your first time counts for the daily: ${formatTime(result.ms)}.`);
+    const { result, first, saved } = log.record(daily, run, meta?.startedKey ?? dateKey());
+    shared = result;
+    if (!first) lines.push(`Your first finish counts for the daily: ${describeRun(result)}.`);
     else if (!saved) lines.push('This browser did not allow saving, so your time will be lost when you close it.');
+    if (first && attempt > 1) lines.push(`Found on your ${ordinal(attempt)} try: good for your streak, not a first-try time.`);
     const streak = log.streak(dateKey());
     if (streak) lines.push(`Daily streak: ${days(streak)}.`);
   }
   if (challenge?.spec && challenge.spec.seed === seed) dropChallenge();
-  slot('win')?.replaceChildren(...lines.map((t) => el('p', { textContent: t })), shareButtons(spec, shareMs));
+  slot('win')?.replaceChildren(el('p', { textContent: lines.join(' ') }), shareButtons(spec, shared));
   renderHome();
 }
 

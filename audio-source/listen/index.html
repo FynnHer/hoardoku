@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hoardoku sound check</title>
+<meta name="claude:search" content="A listening page for the music, sound effects and vibration of Hoardoku, a pirate treasure puzzle. Play six original tunes with different instruments, try every game sound, and test what vibration a phone allows. Night sea look with a ship and a songbook list.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@600&family=Grenze:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#2a1c12;--sand:#ecd9ae;--sea:#0d2f3a;--red:#a3341f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sand);color:var(--ink);font:18px/1.5 Grenze,Georgia,serif;overflow-x:clip}
+header{background:var(--sea);color:#f6e8c5}
+header svg{display:block;width:100%;height:clamp(190px,42vw,340px)}
+.in{max-width:760px;margin:auto;padding:0 18px}
+h1,h2{font-family:"Grenze Gotisch",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(40px,9vw,52px)}h2{font-size:32px;margin-top:36px}
+header p{margin:8px 0 22px;max-width:34em}
+button{font:600 17px/1.2 Grenze,Georgia,serif;color:var(--ink);background:#f8ecca;border:2px solid var(--ink);border-radius:4px;min-height:46px;padding:8px 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button[aria-pressed=true]{background:var(--red);color:#fff6df}
+.tune{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid #b99a62}
+.tune b{display:block;font-size:21px}.tune div:last-child,.row{display:flex;flex-wrap:wrap;gap:8px}
+.row{margin-top:12px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0}.switch b,.switch small{display:block}.switch small{font-size:16px}.switch input{flex:none;width:28px;height:28px;accent-color:var(--red)}
+h3{font-size:22px;margin:24px 0 0}p{margin:10px 0}
+#map{position:relative;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);width:min(100%,340px);aspect-ratio:1;border:3px solid var(--ink);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cell{position:relative;border:1px solid #2a1c1255}.cell svg{position:absolute;inset:12%;width:76%;height:76%;pointer-events:none}.lines{display:none}
+footer{background:var(--sea);color:#f6e8c5;margin-top:40px;padding:22px 0 40px}
+@media(prefers-reduced-motion:no-preference){#ship{animation:rock 7s ease-in-out infinite alternate;transform-origin:400px 250px}@keyframes rock{from{transform:rotate(-2deg)}to{transform:rotate(2deg) translateY(5px)}}}
+</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<circle cx="560" cy="120" r="66" fill="#f6e8c5"/>
+<g id="ship" fill="#061a21"><path d="M265 236h270l28-34h-38l-14 12H290l-34-22h-22z"/><path d="M332 60h7v160h-7zM408 34h8v186h-8zM480 72h6v148h-6zM250 204l-66-34 2-5 72 30z"/><path fill="#a3341f" d="M298 74h74q14 36 0 66h-74q12-34 0-66zM366 48h92q16 40 0 72h-92q14-36 0-72zM358 128h108q16 38 0 68H358q14-34 0-68zM456 86h60q12 32 0 58h-60q10-30 0-58zM292 146h70q12 26 0 50h-70q10-26 0-50z"/><path d="M416 34l40 8-40 12z"/></g>
+<path fill="#14505c" d="M0 246q50-20 100 0t100 0 100 0 100 0 100 0 100 0 100 0 100 0v94H0z"/><path fill="#0d2f3a" d="M0 280q40-16 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0v60H0z"/>
+</svg>
+<div class="in"><h1>Hoardoku sound check</h1><p>Everything here is original and is what the game plays. On an iPhone, switch silent mode off first. Headphones bring out the bass.</p></div>
+</header>
+<main class="in">
+<h2>The tunes</h2>
+<p>Tap an instrument to hear a tune with it in the lead. The game shuffles these, sometimes adds drums, and rests now and then with only the sea.</p>
+<div id="tunes"></div>
+<h2>The sounds</h2>
+<div class="row" id="sounds"></div>
+<h2>Vibration on this phone</h2>
+<p id="support"></p>
+<div class="row">
+<button data-v="mark">Small: mark</button><button data-v="treasure">Big: treasure</button><button data-v="mistake">Biggest: mistake</button>
+</div>
+<h3>A small map to try</h3>
+<p>Tap a field to mark it and tap once more to remove the mark. Double tap quickly to place a treasure. Then swipe across several fields.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="pit" viewBox="0 0 10 10"><path d="M2 2l6 6M8 2L2 8" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></symbol><symbol id="chest" viewBox="0 0 10 10"><path d="M1 5q0-3 4-3t4 3z" fill="#7a4a21"/><path d="M1 5h8v4H1z" fill="#5c3516"/><path d="M4.3 4.4h1.4v2H4.3z" fill="#f2b134"/></symbol></svg>
+<div id="map" role="grid" aria-label="Practice map"></div>
+<h2>Play it like the game</h2>
+<p>Turn Music on to hear the shuffled version with the sea.</p>
+<div data-slot="settings"></div>
+</main>
+<footer><div class="in">Hoardoku, a pirate treasure puzzle</div></footer>
+<script>
+// Start with the shuffled music off, so it doesn't play over the single tunes.
+try { if (!localStorage.getItem('hoardoku.audio')) localStorage.setItem('hoardoku.audio', '{"music":false}'); } catch {}
+</script>
+<script type="module">
+import { handle, inspect } from './audio/audio.js';
+import { support, vibrate } from './audio/haptics.js';
+import { createBoard, EMPTY, MARK, CHEST } from './js/board.js';
+const TUNES = [
+  ['harbour', 'Harbour', 'The main theme, rolling along', ['fiddle', 'whistle']],
+  ['fairwind', 'Fair wind', 'Brighter, under full sail', ['concertina', 'fiddle']],
+  ['deepwater', 'Deep water', 'Dark and slow-moving', ['cello', 'whistle']],
+  ['lagoon', 'Lagoon', 'Calm, with long notes', ['whistle', 'fiddle']],
+  ['moonwatch', 'Moonwatch', 'A slow night air', ['cello', 'concertina']],
+  ['tavern', 'Tavern', 'A quick reel', ['mandolin', 'whistle']],
+];
+const SOUNDS = [
+  ['Mark a field', 'mark'], ['Remove a mark', 'unmark'], ['Undo', 'undo'], ['Hint', 'hint'], ['Start a map', 'start'],
+  ['Coins', 'treasure', { kind: 'coins' }], ['Gem', 'treasure', { kind: 'gem' }], ['Goblet', 'treasure', { kind: 'goblet' }], ['Pearl', 'treasure', { kind: 'pearl' }],
+  ['Relic', 'treasure', { kind: 'relic' }], ['Bell', 'treasure', { kind: 'bell' }], ['Rare find', 'treasure', { rare: true }],
+  ['Wrong dig', 'mistake'], ['Win', 'win'], ['Lose', 'loss'], ['Easter egg', 'secret'],
+];
+const $ = (id) => document.getElementById(id);
+const capital = (s) => s[0].toUpperCase() + s.slice(1);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let voices = [], pressed = null, turn = 0;
+function stop() {
+  turn++;
+  voices.forEach((v) => v.stop());
+  voices = [];
+  pressed?.setAttribute('aria-pressed', 'false');
+  pressed = null;
+}
+async function playTune(button, name, lead) {
+  const again = pressed === button;
+  stop();
+  if (again) return;
+  const mine = turn;
+  pressed = button;
+  button.setAttribute('aria-pressed', 'true');
+  while (!inspect().ctx) await wait(20);
+  const { ctx, master } = inspect();
+  const parts = await Promise.all([`${name}-bed`, `${name}-${lead}`].map(async (f) => {
+    const data = await (await fetch(`audio/music/${f}.mp3`)).arrayBuffer();
+    return new Promise((ok, no) => ctx.decodeAudioData(data, ok, no));
+  }));
+  if (mine !== turn) return;
+  const at = ctx.currentTime + 0.1;
+  voices = parts.map((buffer) => {
+    const node = ctx.createBufferSource();
+    node.buffer = buffer;
+    node.connect(master);
+    node.start(at);
+    return node;
+  });
+  voices[0].onended = () => mine === turn && stop();
+}
+for (const [name, title, note, leads] of TUNES) {
+  const row = document.createElement('div');
+  row.className = 'tune';
+  row.innerHTML = `<div><b>${title}</b>${note}</div><div></div>`;
+  for (const lead of leads) {
+    const button = document.createElement('button');
+    button.textContent = capital(lead);
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-label', `${title}, ${lead}`);
+    button.onclick = () => playTune(button, name, lead);
+    row.lastElementChild.append(button);
+  }
+  $('tunes').append(row);
+}
+for (const [label, event, detail] of SOUNDS) {
+  const button = document.createElement('button');
+  button.textContent = label;
+  button.onclick = async () => {
+    for (let i = 0; i < 100 && inspect().effects < 21; i++) await wait(30);
+    handle(event, detail);
+  };
+  $('sounds').append(button);
+}
+$('support').textContent = {
+  full: 'This browser can vibrate with different strengths. If you feel nothing, check that touch vibration is on in the phone’s settings.',
+  limited: 'iPhones don’t let websites vibrate. What still works is one light tick when your finger taps, so every button here and every map field should now tick. Older iPhones may add extra ticks for the big moments.',
+  none: 'This device or browser has no vibration. Open the page on a phone.',
+}[support];
+let lastTap = {};
+const state = Array(25).fill(EMPTY);
+const set = (a, value) => {
+  if (state[a] === value || state[a] === CHEST) return;
+  state[a] = value;
+  map.paint(a, value);
+  handle({ [EMPTY]: 'unmark', [MARK]: 'mark', [CHEST]: 'treasure' }[value]);
+};
+const map = createBoard($('map'), {
+  stateOf: (a) => state[a],
+  tap(a) {
+    const double = a === lastTap.field && performance.now() - lastTap.at < 350;
+    lastTap = { field: a, at: performance.now() };
+    set(a, double ? CHEST : state[a] === MARK ? EMPTY : MARK);
+  },
+  stroke: (a, value) => set(a, value),
+  strokeEnd() {},
+  erase: (a) => set(a, EMPTY),
+});
+map.show({ size: 5, regions: [0,0,1,1,1, 0,0,0,1,2, 3,3,0,2,2, 3,3,4,4,2, 3,4,4,4,2] }, false);
+for (const button of document.querySelectorAll('[data-v]')) button.onclick = () => vibrate(button.dataset.v);
+</script>
+</body>
+</html>

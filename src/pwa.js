@@ -122,6 +122,8 @@
     try {
       const registration = await sw.register(new URL("sw.js", root), { scope: root.href, updateViaCache: "none" });
       offerWaiting(registration);
+      // Sound comes last, and not at all when the player has data saving on.
+      if (!navigator.connection?.saveData) sw.ready.then((r) => r.active.postMessage({ type: "STORE_EXTRAS" }));
       registration.addEventListener("updatefound", () => {
         const worker = registration.installing;
         worker?.addEventListener("statechange", () => worker.state === "installed" && offerWaiting(registration));

@@ -8,6 +8,7 @@
 | --- | --- |
 | `app.config.json` | App name, home screen name and colours |
 | `src/icon.svg`, `icons/` | Original icon and the sizes made from it |
+| `splash/` | iPhone launch screens, one per screen size |
 | `src/pwa.js`, `src/pwa.css` | Install button and steps, update message |
 | `src/sw.js` | Offline service worker |
 | `placeholder/` | Test page, used only when there is no game yet |

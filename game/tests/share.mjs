@@ -46,6 +46,10 @@ async function player(name, options, timezoneId, now) {
     browser,
     button,
     shot: async (file) => shots && page.screenshot({ path: `${shots}/${file}.png`, fullPage: true }),
+    async daily() {
+      await page.locator('#tab-daily').tap();
+      await button('Play today’s map').tap();
+    },
     // Reads the map from the screen, not from the generator.
     async map() {
       await page.waitForSelector('#cover', { state: 'hidden', timeout: 60000 });
@@ -55,8 +59,9 @@ async function player(name, options, timezoneId, now) {
     async solve({ size, solution }) {
       for (const [r, c] of solution.entries()) {
         const cell = page.locator('.cell').nth(r * size + c);
-        if ((await cell.getAttribute('data-state')) === '0') await cell.tap();
         await cell.tap();
+        await cell.tap();
+        await page.clock.runFor(400); // longer than a double tap
       }
       await page.clock.runFor(2000);
       await page.waitForSelector('#win[open]');
@@ -77,10 +82,11 @@ const ben = await player('Ben', process.env.CHROME ? { executablePath: process.e
 console.log(`Anne: Chromium ${anne.browser.version()}, Ben: Chrome ${ben.browser.version()}`);
 await anne.shot('s1-home');
 
-await anne.button('Play today’s map').tap();
-await ben.button('Play today’s map').tap();
+await anne.daily();
+await ben.daily();
 const annesDaily = await anne.map();
 assert.equal(annesDaily.length, 144);
+assert(new Set(annesDaily).size > 12, 'the screen tells regions apart');
 assert.deepEqual(await ben.map(), annesDaily);
 console.log('ok  same date, same map');
 
@@ -92,7 +98,7 @@ await anne.shot('s2-daily-won');
 const dailyLink = (await anne.share()).url;
 assert.match(dailyLink, /\/hoardoku\/#level=1-12-hard-DAILY20261227&t=\d+$/);
 await anne.page.reload();
-assert.match(await anne.page.locator('[data-slot="home"]').innerText(), /Your time: 1:2\d/);
+assert.match(await anne.page.locator('[data-slot="home"]').textContent(), /Your time: 1:[2-5]\d/);
 await anne.shot('s3-home-done');
 console.log('ok  daily time and streak are kept after a reload');
 
@@ -102,10 +108,22 @@ await ben.page.reload();
 await ben.shot('s4-challenged');
 await ben.button('Accept').tap();
 assert.deepEqual(await ben.map(), annesDaily);
-await ben.page.clock.runFor(100000);
-assert.match(await ben.solve(daily), /still stands/);
+assert.match(await ben.page.locator('#level-title').innerText(), /beat 1:[2-5]\d/);
+// Ben digs in three wrong places, loses, and is faster on the second try. That must not count as a win.
+for (const a of [0, 1, 2, 3].filter((c) => c !== daily.solution[0]).slice(0, 3)) {
+  await ben.page.locator('.cell').nth(a).tap();
+  await ben.page.locator('.cell').nth(a).tap();
+  await ben.page.clock.runFor(400);
+}
+await ben.page.clock.runFor(2000);
+await ben.page.locator('#lose-retry').tap();
+await ben.map();
+const bensRetry = await ben.solve(daily);
+assert.match(bensRetry, /2nd try, so your friend’s 1:[2-5]\d on the first try still stands/);
+assert.match(bensRetry, /not a first-try time/);
+assert.match((await ben.share()).url, /&try=2/);
 await ben.shot('s5-challenge-lost');
-console.log('ok  a daily link gives the same map and the time to beat');
+console.log('ok  a daily link gives the same map and the time to beat, and a retry after a loss does not win');
 
 // A free map, shared after winning it, then pasted instead of opened.
 await anne.page.evaluate(async () => (await import('./js/hooks.js')).startLevel({ size: 8, difficulty: 'hard', seed: 'K7QX2MP' }));
@@ -115,9 +133,10 @@ await anne.solve(generateLevel({ size: 8, difficulty: 'hard', seed: 'K7QX2MP' })
 const { text, url } = await anne.share();
 console.log(`    message: ${text} ${url}`);
 await ben.page.locator('#win-home').tap();
-await ben.page.locator('summary').tap();
+await ben.page.locator('#tab-daily').tap();
+await ben.button('Got a challenge link?').tap();
 await ben.page.getByLabel('Challenge link from a friend').fill(`${text} ${url}`);
-await ben.button('Open').tap();
+await ben.button('Open challenge').tap();
 await ben.button('Accept').tap();
 assert.deepEqual(await ben.map(), annesFree);
 const code = new URL(url).hash.match(/level=([^&]+)/)[1];
@@ -129,7 +148,7 @@ console.log('ok  a pasted link gives the same map, and the result compares times
 // Next day.
 await anne.page.clock.setSystemTime(new Date('2026-12-28T09:00:00+09:00'));
 await anne.page.reload();
-await anne.button('Play today’s map').tap();
+await anne.daily();
 await anne.map();
 assert.match(await anne.solve(generateLevel({ size: 7, difficulty: 'easy', seed: 'DAILY20261228' })), /Daily streak: 2 days/);
 console.log('ok  the next date brings a new map and a longer streak');
@@ -137,7 +156,7 @@ console.log('ok  the next date brings a new map and a longer streak');
 // A damaged link is explained, not followed.
 await ben.page.goto(`${home}#level=1-99-hard-ABC`);
 await ben.page.reload();
-assert.match(await ben.page.locator('[data-slot="home"]').innerText(), /damaged/);
+assert.match(await ben.page.locator('[data-slot="home"]').textContent(), /damaged/);
 assert(await ben.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'scrolls sideways');
 assert.deepEqual(errors, []);
 console.log('ok  a damaged link is explained, and no page errors');

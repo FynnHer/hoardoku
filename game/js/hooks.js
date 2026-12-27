@@ -19,12 +19,21 @@ export function onWin(fn) {
   winListeners.push(fn);
 }
 
+/** Like onWin, for a map that was lost. meta and attempt are the same. */
+const lossListeners = [];
+export function onLoss(fn) {
+  lossListeners.push(fn);
+}
+
 export function setStarter(fn) {
   starter = fn;
 }
 
-export function announceWin(result) {
-  for (const fn of winListeners) {
+export const announceWin = (result) => announce(winListeners, result);
+export const announceLoss = (result) => announce(lossListeners, result);
+
+function announce(listeners, result) {
+  for (const fn of listeners) {
     try {
       fn(result);
     } catch (error) {
@@ -37,9 +46,13 @@ export function announceWin(result) {
  * Game events for sound, music and vibration. fn receives (name, detail) and
  * runs inside the touch that caused it, as phones require for sound.
  *
+ * treasure carries { kind, rare, name }: kind is the sound that suits it (coins,
+ * gem, goblet, pearl, relic, bell). In performance mode, when <html> has the
+ * attribute data-performance, it carries nothing.
+ *
  * tap (any button), start { size, difficulty }, mark, unmark, treasure,
  * region { done, total }, mistake { livesLeft }, undo, hint, win { timeMs },
- * loss, pause, resume, home. One touch can cause several, in that order.
+ * loss, pause, resume, home, blocked (a field that a found treasure rules out), secret. One touch can cause several, in that order.
  */
 const eventListeners = [];
 

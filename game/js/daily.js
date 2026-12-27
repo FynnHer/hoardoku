@@ -60,7 +60,14 @@ export function createDailyLog(storage) {
       const clean = {};
       for (const [key, r] of Object.entries(saved)) {
         if (parseKey(key) !== null && r && Number.isFinite(r.ms) && r.ms > 0) {
-          clean[key] = { ms: r.ms, onDay: r.onDay === true };
+          const count = (n) => (Number.isInteger(n) && n >= 0 ? n : 0);
+          clean[key] = {
+            ms: r.ms,
+            onDay: r.onDay === true,
+            tries: count(r.tries) || 1,
+            mistakes: count(r.mistakes),
+            hints: count(r.hints),
+          };
         }
       }
       return { ...clean, ...memory };
@@ -72,13 +79,15 @@ export function createDailyLog(storage) {
   return {
     get: (key) => load()[key] || null,
 
-    // GUESS: only the first finish counts, because a replay already knows the answer.
+    // GUESS: the first finish is kept and counts for the streak, also after a loss. But only
+    // a first try is a competitive time, so `tries` is stored and must be shown with the time.
+    // run: { ms, tries, mistakes, hints }
     // startedKey is the date on which play began, so finishing after midnight still counts.
     // Earlier is fine too: a friend further east may share a level before it is your day.
-    record(key, ms, startedKey) {
+    record(key, { ms, tries, mistakes, hints }, startedKey) {
       const all = load();
       if (all[key]) return { result: all[key], first: false, saved: true };
-      const result = { ms: Math.round(ms), onDay: startedKey <= key };
+      const result = { ms: Math.round(ms), onDay: startedKey <= key, tries, mistakes, hints };
       all[key] = result;
       let saved = true;
       try {
@@ -101,6 +110,14 @@ export function createDailyLog(storage) {
         key = previousKey(key);
       }
       return days;
+    },
+
+    // The last seven days, oldest first: [{ key, result }], result null when not found.
+    week(today) {
+      const all = load();
+      const out = [];
+      for (let key = today; out.length < 7; key = previousKey(key)) out.unshift({ key, result: all[key] || null });
+      return out;
     },
 
     bestStreak() {
