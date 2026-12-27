@@ -7,7 +7,7 @@ import {
   KINDS, RARITY, SECRET_KIND, SETS, drawTreasure, drawingOf, foundIn, keyOf, kindOf, liesOn, nameOf, plainName, rankOf, sprite, worthOf,
 } from './treasures.js';
 import {
-  ISLANDS, LOOKS, MAPS_PER_ROUTE, PER_ISLAND, TOTAL_MAPS, allStars, isUnlocked, mapOf, parMs, pageOf, placeOf, routeName, routeOf, ruleOf, starsFor, starsOn,
+  ISLANDS, LOOKS, MAPS_PER_ROUTE, PER_ISLAND, ROUTES, TOTAL_MAPS, allStars, isUnlocked, mapOf, parMs, pageOf, placeOf, routeName, routeOf, ruleOf, starsFor, starsOn,
 } from './voyage.js';
 import { drawSeaChart, signUrl } from './seachart.js';
 import { makeBackup, readBackup, restoreBackup } from './backup.js';
@@ -174,6 +174,7 @@ const stageTitle = (n) => `${ISLANDS[placeOf(n).island].name} ${placeOf(n).stop 
 const STAR = '<svg aria-hidden="true"><use href="#star"/></svg>';
 
 function renderChart() {
+  steadyStory();
   const root = $('sea-chart');
   const { clientWidth, clientHeight } = root;
   if (!clientWidth || clientHeight < 60) return;
@@ -254,6 +255,35 @@ function playFinale() {
   }, wait + 4300);
 }
 
+/** Every story gets the room of the longest one, so the chart above never moves. */
+let storyWidth = 0;
+function steadyStory() {
+  const p = $('island-text');
+  if (!p.clientWidth || p.clientWidth === storyWidth) return;
+  storyWidth = p.clientWidth;
+  const now = p.textContent;
+  p.style.height = 'auto';
+  const all = [
+    VOYAGE_DONE, ...ISLANDS.map((i) => i.text), ...ISLANDS.map((i) => finishFirst(i)),
+    ...ROUTES.flatMap(({ text }) => [`${text} ${LOG_TIP}`, `${text} ${ROUTE_TIP}`]),
+  ];
+  const tallest = Math.max(...all.map((text) => {
+    p.textContent = text;
+    return p.offsetHeight;
+  }));
+  p.textContent = now;
+  p.style.height = `${tallest}px`;
+}
+document.fonts.ready.then(() => {
+  storyWidth = 0;
+  steadyStory();
+});
+
+const VOYAGE_DONE = 'The voyage is done. Tap the sea serpent to see the ending again.';
+const LOG_TIP = 'Tap the compass for your log.';
+const ROUTE_TIP = 'Ten maps, and the route is yours.';
+const finishFirst = ({ name }) => `Finish ${name} and the chart will tell you more.`;
+
 function renderVoyage() {
   const voyage = store.getVoyage();
   const island = ISLANDS[chosen];
@@ -264,10 +294,10 @@ function renderVoyage() {
   $('star-total').querySelector('span').textContent = starTotal();
   $('star-total').setAttribute('aria-label', `${starTotal()} stars`);
   $('island-name').textContent = known ? island.name : 'Uncharted';
-  $('island-text').textContent = known ? (voyage.done >= TOTAL_MAPS && chosen === ISLANDS.length - 1 ? 'The voyage is done. Tap the sea serpent to see the ending again.' : island.text) : `Finish ${ISLANDS[chosen - 1].name} and the chart will tell you more.`;
+  $('island-text').textContent = known ? (voyage.done >= TOTAL_MAPS && chosen === ISLANDS.length - 1 ? VOYAGE_DONE : island.text) : finishFirst(ISLANDS[chosen - 1]);
   if (atSea) {
     $('island-name').textContent = routeName(route);
-    $('island-text').textContent = `${routeOf(route).text} ${route ? `Tap the compass for your log.` : 'Ten maps, and the route is yours.'}`;
+    $('island-text').textContent = `${routeOf(route).text} ${route ? LOG_TIP : ROUTE_TIP}`;
   }
   $('stops').classList.toggle('route', atSea);
   if (atSea) {
@@ -1301,6 +1331,7 @@ function cover(text, canResume = true) {
 
 /** Opens a sheet over the map. The map is covered, so that nobody studies it for free. */
 function openOver(id) {
+  if (id === 'settings') showVersion();
   if (game && canPlay()) {
     stopClock();
     save();
@@ -1310,6 +1341,12 @@ function openOver(id) {
   }
   $(id).showModal();
 }
+/** The version, and for the installed app how much of the screen it got. */
+function showVersion() {
+  const app = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  $('version').textContent = `Version ${$('version').dataset.version}${app ? `, ${innerHeight} of ${screen.height} high` : ''}`;
+}
+
 let waiting = false; // the map goes on when the sheet closes
 
 function pause() {

@@ -19,6 +19,11 @@ writeFileSync(join(tmp, "game/audio/zz-test.mp3"), Buffer.alloc(5000, 7));
 build("v1");
 writeFileSync(join(tmp, "game/index.html"), readFileSync(join(tmp, "game/index.html"), "utf8").replace("</body>", '<i id="v2-marker"></i></body>'));
 build("v2");
+for (const [from, to] of [["v2", "v3"], ["v3", "v4"]]) {
+  const file = join(tmp, "game/index.html");
+  writeFileSync(file, readFileSync(file, "utf8").replace(`${from}-marker`, `${to}-marker`));
+  build(to);
+}
 
 let live = "v1", corrupt = false, holdSound = true;
 const requests = [];
@@ -103,8 +108,6 @@ check("no message covers an open map", (await page.locator(".pwa-toast").count()
 await showMap(false);
 await page.locator(".pwa-toast .primary").waitFor({ timeout: 10000 });
 check("the update waits for the player", (await page.locator("#v2-marker").count()) === 0);
-await page.reload();
-check("a plain reload keeps the old version while it waits", (await page.locator("#v2-marker").count()) === 0);
 await other.evaluate(() => { window.stillHere = true; });
 // A scripted click, so the game doesn't start its sound: Playwright keeps a busy service worker open,
 // which blocks the switch. Checked by hand in a Chromium without Playwright attached: 2 seconds with sound.
@@ -114,8 +117,34 @@ check("accepting the update shows the new version", true);
 await other.waitForTimeout(500);
 check("a second open tab is not reloaded", await other.evaluate(() => window.stillHere === true));
 check("an update downloads only what changed", !requests.some((p) => /\.(mp3|png|woff2)$/.test(p)) && (await page.evaluate(async (u) => Boolean(await caches.match(u)), url + "audio/zz-test.mp3")), requests.filter((p) => /\.(mp3|png|woff2)$/.test(p)).join());
+
+// Without a tap on the button: at the next start, and on the way back from the background in the middle of a map.
+await other.close();
+const waiting = () => page.waitForFunction(() => navigator.serviceWorker.getRegistration().then((r) => Boolean(r.waiting)));
+live = "v3";
+await update();
+await waiting();
+await page.reload();
+await page.locator("#v3-marker").waitFor({ state: "attached", timeout: 10000 });
+check("the next start brings the new version by itself", true);
+live = "v4";
+await showMap(true);
+await update();
+await waiting();
+check("a new version leaves an open map alone", (await page.locator("#v4-marker").count()) === 0);
+// Only that the page asks for the switch. Playwright can hold up the switch itself, see above;
+// in a Chromium without Playwright it takes 1.3 seconds and the map comes back paused.
+const asked = await page.evaluate(() => {
+  return new Promise((done) => {
+    const post = ServiceWorker.prototype.postMessage;
+    ServiceWorker.prototype.postMessage = function (m) { if (m.type === "SKIP_WAITING") done(this.state); return post.call(this, { type: "NOTHING" }); };
+    const back = setInterval(() => document.dispatchEvent(new Event("visibilitychange")), 300);
+    setTimeout(() => { clearInterval(back); done("not asked"); }, 6000);
+  });
+});
+check("coming back to the app asks for the new version", asked === "installed", asked);
 const names = await page.evaluate(() => caches.keys());
-check("old files are removed, other projects' caches kept", names.length === 2 && names.includes("another-project"), names.join());
+check("only the current and the waiting version are kept, and other projects' caches", names.length === 3 && names.includes("another-project"), names.join());
 check("no page errors", errors.length === 0, errors.join("; "));
 
 await context.close();

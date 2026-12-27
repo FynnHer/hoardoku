@@ -1,6 +1,6 @@
 // Offline service worker. build.mjs fills in VERSION and FILES.
 // A new version downloads in full next to the old one, then waits until the
-// player accepts it (or every tab is closed). A half-finished download is dropped.
+// page asks for it: when the app starts or comes back, or when the player accepts. A half-finished download is dropped.
 const VERSION = "__VERSION__";
 const FILES = __FILES__; // Needed to play. All must be stored before this version is used.
 const EXTRAS = __EXTRAS__; // Sound. Stored one by one afterwards, so it never holds up the game.

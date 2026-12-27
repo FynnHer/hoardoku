@@ -143,21 +143,41 @@
   if (!("serviceWorker" in navigator)) return;
   const sw = navigator.serviceWorker;
   let accepted = false;
+  let switchedAt = 0; // when a new version was taken without asking
+  const startedByLink = /level=/.test(location.hash);
   let hadController = Boolean(sw.controller);
 
   const offerUpdate = (onAccept) => notice("A new version is ready.", "Later", "Update", onAccept);
+
+  // Browsers now and then let the request lie, so it is repeated while the new version still waits.
+  function askToSwitch(registration, tries = 6) {
+    if (!registration.waiting || !tries) return;
+    registration.waiting.postMessage({ type: "SKIP_WAITING" });
+    setTimeout(() => askToSwitch(registration, tries - 1), 1000);
+  }
+
+  // At the start and on the way back from the background nothing is lost: an open map is
+  // paused and saved, and comes back after the reload. In between, the player is asked.
+  function takeWaiting(registration) {
+    if (!registration.waiting || !sw.controller || document.querySelector("dialog[open]")) return false;
+    switchedAt = Date.now();
+    askToSwitch(registration);
+    return true;
+  }
 
   function offerWaiting(registration) {
     if (!registration.waiting || !sw.controller) return;
     offerUpdate(() => {
       if (!registration.waiting) return location.reload();
       accepted = true;
-      registration.waiting.postMessage({ type: "SKIP_WAITING" });
+      askToSwitch(registration);
     });
   }
 
   sw.addEventListener("controllerchange", () => {
-    if (accepted) return location.reload();
+    const since = Date.now() - switchedAt;
+    const idle = !inMap() && !document.querySelector("dialog[open]");
+    if (accepted || since < 2500 || (since < 8000 && idle)) return location.reload();
     // Another tab accepted the update. Never reload a running level unasked.
     if (hadController) offerUpdate(() => location.reload());
     hadController = true;
@@ -166,9 +186,6 @@
   addEventListener("load", async () => {
     try {
       const registration = await sw.register(new URL("sw.js", root), { scope: root.href, updateViaCache: "none" });
-      offerWaiting(registration);
-      // Sound comes last, and not at all when the player has data saving on.
-      if (!navigator.connection?.saveData) sw.ready.then((r) => r.active.postMessage({ type: "STORE_EXTRAS" }));
       registration.addEventListener("updatefound", () => {
         const worker = registration.installing;
         worker?.addEventListener("statechange", () => worker.state === "installed" && offerWaiting(registration));
@@ -176,10 +193,14 @@
       // Installed apps can stay open for days, so look again when the player returns.
       let lastCheck = Date.now();
       document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState !== "visible" || Date.now() - lastCheck < 30 * 60_000) return;
+        if (document.visibilityState !== "visible" || takeWaiting(registration) || Date.now() - lastCheck < 5 * 60_000) return;
         lastCheck = Date.now();
         registration.update().catch(() => {});
       });
+      if (!startedByLink && takeWaiting(registration)) return;
+      offerWaiting(registration);
+      // Sound comes last, and not at all when the player has data saving on.
+      if (!navigator.connection?.saveData) sw.ready.then((r) => r.active.postMessage({ type: "STORE_EXTRAS" }));
     } catch (error) {
       console.warn("Offline support is not available:", error);
     }

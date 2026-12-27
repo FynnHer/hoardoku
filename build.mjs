@@ -82,6 +82,8 @@ ${splash}
 `;
 if (!/<\/head>/i.test(html)) throw new Error("index.html needs a </head> tag");
 html = html.replace(/<\/head>/i, () => `${tags}</head>`);
+// The number of the publishing run, to tell versions apart on a phone
+html = html.replace('data-version="test"', `data-version="${escape(process.env.GITHUB_RUN_NUMBER ?? "test")}"`);
 writeFileSync(join(out, "index.html"), html);
 
 // List every file with its checksum, so the service worker can store the whole site.
