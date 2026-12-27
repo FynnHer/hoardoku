@@ -76,7 +76,7 @@ function assignColours(size, regions) {
 }
 
 /**
- * handlers: tap(cell, isClick), dig(cell) from the keyboard, stroke(cell, value, first) while dragging,
+ * handlers: tap(cell, time of touch), dig(cell) from the keyboard or a held field, stroke(cell, value, first) while dragging,
  * strokeEnd(), stateOf(cell). treasureArt(cell) gives the
  * drawing of what was found there.
  */
@@ -176,6 +176,7 @@ export function createBoard(root, handlers) {
   /* Touch, mouse and pen */
 
   const DRIFT = 10; // a finger may slip this far, in pixels, and still tap
+  const HOLD_MS = 480; // holding a field digs, for hands that find a double tap hard
   const presses = new Map(); // two thumbs may tap at once, but only one finger swipes
   let lastPointer = -Infinity;
 
@@ -186,13 +187,35 @@ export function createBoard(root, handlers) {
     return r >= 0 && c >= 0 && r < size && c < size ? r * size + c : -1;
   }
 
+  /** Ends a press and returns it, if there was one. */
+  function letGo(id) {
+    const press = presses.get(id);
+    if (!press) return null;
+    stopHolding(press);
+    presses.delete(id);
+    return press;
+  }
+
+  function stopHolding({ ring, hold, start }) {
+    clearTimeout(ring);
+    clearTimeout(hold);
+    cells[start]?.classList.remove('holding');
+  }
+
   root.addEventListener('pointerdown', (e) => {
     lastPointer = performance.now();
     if (e.button > 0 || presses.size > 1) return;
     const cell = cellAt(e.clientX, e.clientY);
     if (cell < 0) return;
     root.setPointerCapture(e.pointerId);
-    presses.set(e.pointerId, { start: cell, from: [e.clientX, e.clientY], x: e.clientX, y: e.clientY, last: cell, value: null });
+    const ring = setTimeout(() => cells[cell]?.classList.add('holding'), 160);
+    const hold = setTimeout(() => {
+      const press = presses.get(e.pointerId);
+      if (!press || press.value !== null || presses.size > 1) return;
+      letGo(e.pointerId);
+      handlers.dig(cell);
+    }, HOLD_MS);
+    presses.set(e.pointerId, { ring, hold, start: cell, at: e.timeStamp, from: [e.clientX, e.clientY], x: e.clientX, y: e.clientY, last: cell, value: null });
   });
 
   root.addEventListener('pointermove', (e) => {
@@ -202,6 +225,7 @@ export function createBoard(root, handlers) {
       if (presses.size > 1) return;
       const far = Math.hypot(e.clientX - press.from[0], e.clientY - press.from[1]);
       if (far < Math.max(DRIFT, root.clientWidth / size / 3)) return;
+      stopHolding(press);
     }
     // Walk along the line so that a fast swipe does not skip cells.
     const steps = Math.ceil(Math.hypot(e.clientX - press.x, e.clientY - press.y) / 8);
@@ -221,15 +245,14 @@ export function createBoard(root, handlers) {
 
   root.addEventListener('pointerup', (e) => {
     lastPointer = performance.now();
-    const press = presses.get(e.pointerId);
-    if (!presses.delete(e.pointerId)) return;
-    if (press.value === null) handlers.tap(press.start);
+    const press = letGo(e.pointerId);
+    if (!press) return;
+    if (press.value === null) handlers.tap(press.start, press.at);
     else handlers.strokeEnd();
   });
 
   root.addEventListener('pointercancel', (e) => {
-    if (presses.get(e.pointerId)?.value != null) handlers.strokeEnd();
-    presses.delete(e.pointerId);
+    if ((letGo(e.pointerId)?.value ?? null) !== null) handlers.strokeEnd();
   });
 
   // Screen readers and switch controls click without touching.
@@ -268,7 +291,17 @@ export function createBoard(root, handlers) {
     width = root.clientWidth;
   }).observe(root);
 
+  /** Shows a finger doing something at a field: 'tap', 'double' or 'swipe'. null takes it away. */
+  function point(a, how) {
+    root.querySelector('.finger')?.remove();
+    if (a === null) return;
+    const finger = document.createElement('span');
+    finger.className = `finger ${how}`;
+    finger.innerHTML = '<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M14 4c3 0 4 2 4 5v12l1-3c1-3 6-2 6 1v2c1-3 6-2 6 1v3c1-2 5-1 5 2v9c0 7-4 11-11 11h-3c-5 0-8-3-10-7L4 30c-2-4 3-6 5-3l1 2V9c0-3 1-5 4-5z" fill="#fff6dc" stroke="#2b170d" stroke-width="2.4" stroke-linejoin="round"/></svg>';
+    cells[a].append(finger);
+  }
+
   const boxOf = (a) => cells[a].getBoundingClientRect();
 
-  return { boxOf, show, paint, highlight, shake, unearth, celebrate, colourName, colourOf };
+  return { point, boxOf, show, paint, highlight, shake, unearth, celebrate, colourName, colourOf };
 }

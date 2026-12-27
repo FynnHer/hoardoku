@@ -70,7 +70,7 @@ svg { display: block; }
 .cell { position: relative; min-width: 0; min-height: 0; }
 .cell:focus-visible { outline: 3px solid #fff3d6; outline-offset: -4px; box-shadow: inset 0 0 0 7px #1a0d07; z-index: 1; }
 .cell svg { position: absolute; inset: 5%; width: 90%; height: 90%; pointer-events: none; }
-.cell[data-state='1'] svg { animation: drop .12s ease-out; }
+.cell[data-state='1'] svg { animation: drop .28s ease-out; }
 .cell[data-state='2'] svg { animation: rise .35s cubic-bezier(.2, 1.6, .4, 1); }
 .letters .cell::after { content: attr(data-letter); position: absolute; left: 9%; top: 6%; font-size: clamp(11px, calc(136px / var(--n)), 19px); line-height: 1; font-weight: 800; color: var(--ink); }
 .cell.focus::before { content: ''; position: absolute; inset: 8%; border: 3px solid #fff; border-radius: 6px; box-shadow: 0 0 0 2px var(--ink); animation: pulse 1s infinite alternate; }
@@ -117,7 +117,8 @@ th:first-child { text-align: left; }
 .switch small { font-size: 16px; }
 .switch input { flex: none; width: 28px; height: 28px; accent-color: var(--ink); }
 
-@keyframes drop { from { transform: scale(.3); opacity: 0; } }
+/* Faint at first: a second tap may turn the cross into a dig. */
+@keyframes drop { from { transform: scale(.3); opacity: 0; } 45%, 65% { transform: none; opacity: .4; } }
 @keyframes rise { from { transform: translateY(30%) scale(.5); } }
 @keyframes rise-sheet { from { transform: translateY(24px); opacity: 0; } }
 @keyframes pulse { to { opacity: .45; } }
@@ -565,6 +566,70 @@ input { -webkit-user-select: text; user-select: text; }
   .home-body .social-card { padding: 9px 16px; gap: 5px; }
   [data-slot='home'] { gap: 7px; }
   .tabs button { min-height: 40px; grid-auto-flow: column; gap: 6px; }
+}
+
+/* Small slots show a dot instead of the word */
+.sheet .haul:has(li:nth-child(9)) .new::after { content: ''; right: 4%; top: 2%; width: 9px; height: 9px; padding: 0; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff1d6; }
+.sheet .haul:has(li:nth-child(8)) { flex-wrap: wrap; }
+.sheet .haul:has(li:nth-child(8)):not(:has(li:nth-child(11))) li { flex: 0 0 17%; }
+@media (max-height: 719px) { .win-side .plain-news { display: none; } .sheet .haul .new::after { content: ''; right: 4%; top: 2%; width: 9px; height: 9px; padding: 0; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff1d6; } }
+
+.win-side { display: contents; }
+.win-side > * { position: relative; }
+#lose-art { width: 96px; height: 96px; }
+.keys { display: none; font-size: 15px; }
+@media (hover: hover) and (pointer: fine) { .keys { display: block; } }
+
+/* Holding a field: a ring fills until it digs */
+.cell.holding::before { content: ''; position: absolute; inset: 2%; z-index: 2; border-radius: 50%; border: 4px solid #fff6dc; box-shadow: 0 0 0 1.5px var(--paper-ink), inset 0 0 0 1.5px var(--paper-ink); animation: holding .32s linear both; }
+@keyframes holding { from { transform: scale(1.7); opacity: .2; } }
+
+/* The finger of the first map */
+.cell:has(.finger) { z-index: 3; }
+.finger { position: absolute; left: 42%; top: 46%; width: 92%; pointer-events: none; }
+.finger svg { position: static !important; width: 100% !important; height: auto !important; animation: finger-tap 1.5s ease-in-out infinite !important; filter: drop-shadow(0 3px 3px rgb(0 0 0 / .5)); }
+.finger.double svg { animation-name: finger-double !important; }
+.finger.swipe svg { animation-name: finger-swipe !important; }
+@keyframes finger-tap { 0%, 30%, 60%, 100% { transform: translateY(14%); } 45% { transform: none; } }
+@keyframes finger-double { 0%, 20%, 36%, 52%, 100% { transform: translateY(14%); } 28%, 44% { transform: none; } }
+@keyframes finger-swipe { 0%, 15% { transform: none; opacity: 1; } 70% { transform: translateX(110%); opacity: 1; } 85%, 100% { transform: translateX(110%); opacity: 0; } }
+
+/* The open sea: ten marks for ten maps */
+.stops.route { grid-template-columns: repeat(10, 1fr); gap: 4px; align-items: center; min-height: 50px; }
+.stops i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed rgb(74 42 20 / .6); font: 700 15px/1 'Alegreya Sans', sans-serif; }
+.stops .done { border: 0; background: radial-gradient(circle at 35% 30%, #ffe59a, #d9a441 60%, #9a6618); }
+
+/* The chart comes to life */
+.opening .isle { animation: ink-in .5s calc(var(--i) * 110ms + .15s) ease-out backwards; }
+.opening .token { animation: fade-in .5s 1.2s backwards; }
+.gulls { animation: gulls 26s linear infinite; }
+.sea-chart .drawing .serpent > g { animation: dive 9s ease-in-out infinite; }
+@keyframes ink-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes gulls { from { transform: translate(-40px, 62%); } to { transform: translate(110%, 12%); } }
+@keyframes dive { 0%, 70%, 100% { translate: 0 0; opacity: 1; } 80%, 90% { translate: 0 6px; opacity: 0; } }
+.sea-chart.kraken .drawing .serpent > g { animation: none; }
+.sea-chart.finale { box-shadow: inset 0 0 90px 30px rgb(30 8 30 / .8), 0 5px 10px rgb(0 0 0 / .55); }
+.sea-chart.finale .drawing { filter: sepia(.4) brightness(.72); transition: filter 1s; }
+.sea-chart.finale .serpent { transform: translate(var(--to-x), var(--to-y)) scale(2.4); }
+#finale[open] > p { animation: fade-in 1s backwards; }
+#finale[open] > p:nth-of-type(1) { animation-delay: .7s; }
+#finale[open] > p:nth-of-type(2) { animation-delay: 2.4s; }
+#finale[open] > p:nth-of-type(3) { animation-delay: 4.1s; }
+#finale[open] > p:nth-of-type(4) { animation-delay: 5.6s; }
+
+/* The message never moves the map, and the tools sit where the thumb is */
+#game .message.long { font-size: 15.5px; line-height: 1.25; }
+@media (orientation: portrait) and (min-height: 720px) {
+  #game > .message { flex: 0 1 104px; min-height: 78px; }
+  #game .tools { margin-top: auto; margin-bottom: 6px; }
+  #game > .board-wrap { margin-top: 26px; }
+  #game .rule-strip { margin-top: auto; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .tabs button { justify-content: center; }
+  #win[open] { width: min(100% - 24px, 680px); grid-template-columns: 1fr 1fr; gap: 4px 22px; align-items: center; margin: auto; }
+  .win-side { display: grid; gap: 7px; }
+  .badge { bottom: auto; top: -12px; }
 }
 
 /* Performance mode: nothing moves, nothing shimmers */

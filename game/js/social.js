@@ -126,6 +126,7 @@ function challengeCard() {
 
 /* The calendar: this month on tall screens, the last seven days on short ones. Past maps stay open. */
 let pickedDay = null; // null: today
+let monthsBack = 0;
 
 function dayButton(key, today, text) {
   const result = log.get(key);
@@ -142,7 +143,9 @@ function dayButton(key, today, text) {
 }
 
 function calendar(today) {
-  const [y, m] = today.split('-').map(Number);
+  const [thisYear, thisMonth] = today.split('-').map(Number);
+  const at = new Date(thisYear, thisMonth - 1 - monthsBack, 1);
+  const [y, m] = [at.getFullYear(), at.getMonth() + 1];
   const letter = (date) => date.toLocaleDateString('en-GB', { weekday: 'narrow' });
   const week = el('div', { className: 'social-week' }, ...log.week(today).map(({ key }) => {
     const [ky, km, kd] = key.split('-').map(Number);
@@ -154,7 +157,14 @@ function calendar(today) {
     ...Array.from({ length: 7 }, (_, i) => el('b', { textContent: letter(new Date(2024, 0, 1 + i)) })),
     ...Array.from({ length }, (_, i) => dayButton(dateKey(new Date(y, m - 1, i + 1)), today, String(i + 1))));
   month.children[7].style.gridColumnStart = first + 1;
-  return [week, month];
+  const turn = (by, sign, label) => {
+    const button = el('button', { type: 'button', textContent: sign, disabled: monthsBack + by < 0 || monthsBack + by > 11, onclick: () => { monthsBack += by; renderHome(); } });
+    button.setAttribute('aria-label', label);
+    return button;
+  };
+  const head = el('div', { className: 'social-month-head' }, turn(1, '‹', 'Earlier month'),
+    el('b', { textContent: at.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) }), turn(-1, '›', 'Later month'));
+  return [week, head, month];
 }
 
 function dailyCard() {
@@ -168,6 +178,7 @@ function dailyCard() {
   const warmUp = !pickedDay && !done && !begun && getWins() < 3 && spec.difficulty !== 'easy';
   const note = warmUp ? 'Today’s is a big one. Warm up first?'
     : pickedDay && !done ? 'A late find fills the day, but not the streak.'
+    : !done && !begun ? 'Mondays are small, Sundays are the big ones.'
     : null;
   return el('section', { className: 'social-card' },
     el('h2', { textContent: pickedDay ? 'An earlier treasure' : 'Treasure of the day' }),
@@ -244,7 +255,11 @@ addEventListener('hashchange', () => {
   if (found) { challenge = found; renderHome(); }
 });
 // A game left open overnight should offer the new day's map.
-document.querySelector('#tab-daily')?.addEventListener('click', renderHome);
+document.querySelector('#tab-daily')?.addEventListener('click', () => {
+  pickedDay = null;
+  monthsBack = 0;
+  renderHome();
+});
 setInterval(() => { if (dateKey() !== shownDay) renderHome(); }, 15_000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renderHome(); });
 renderHome();

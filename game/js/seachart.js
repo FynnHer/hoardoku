@@ -85,7 +85,7 @@ export function drawSeaChart(width, height, voyage, chosen) {
       .join('');
     const name = `<text x="${f(s.cx)}" y="${f(s.cy + s.size * 0.82 + 19 * unit)}" text-anchor="middle" font-size="${f(Math.max(12.5, 15.5 * unit))}" class="name">${known ? s.name : '?'}</text>`;
     const done = voyage.done >= (i + 1) * PER_ISLAND;
-    return `<g class="isle${known ? '' : ' far'}${i === chosen ? ' chosen' : ''}">${water}
+    return `<g style="--i:${i}" class="isle${known ? '' : ' far'}${i === chosen ? ' chosen' : ''}">${water}
       <path d="${d}" fill="${done ? '#d8b56a' : '#efdcae'}" stroke="${INK}" stroke-width="1.300"/>
       <g transform="translate(${f(s.cx)} ${f(s.cy)}) scale(${f(unit * s.r * 1.05)})" fill="${INK}" stroke="${INK}" stroke-width="1.100" stroke-linejoin="round" stroke-linecap="round">${SIGNS[s.sign]}</g>${name}</g>`;
   });
@@ -98,12 +98,13 @@ export function drawSeaChart(width, height, voyage, chosen) {
   const svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
     <defs><clipPath id="sheet"><rect x="${edge}" y="${edge}" width="${f(w)}" height="${f(h)}"/></clipPath></defs>
     <g clip-path="url(#sheet)"><path d="${lines}" stroke="${INK}" stroke-width=".6" opacity=".22"/>
-    ${compassRose(rose.x, rose.y, rose.r)}${legs.join('')}
+    ${compassRose(rose.x, rose.y, rose.r)}${voyage.done >= ISLANDS.length * PER_ISLAND ? `<text x="${f(rose.x)}" y="${f(rose.y + rose.r + 17 * unit)}" text-anchor="middle" font-size="${f(Math.max(12.5, 15.5 * unit))}" class="name">Open sea</text>` : ''}${legs.join('')}
     ${islands.join('')}
     <g class="serpent" style="transform-origin:${f(edge + w * 0.35)}px ${f(edge + h * 0.385)}px"><g transform="translate(${f(edge + w * 0.35)} ${f(edge + h * 0.385)}) scale(${f(unit * 0.86)})" stroke="${INK}" stroke-width="1.200" stroke-linejoin="round" fill="none">${SERPENT}</g></g></g>
+    <g class="gulls" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"><path d="M0 0q4-5 8 0q4-5 8 0M22 9q3-4 6 0q3-4 6 0M9 17q3-4 6 0q3-4 6 0"/></g>
     <rect x="${edge}" y="${edge}" width="${f(w)}" height="${f(h)}" fill="none" stroke="${INK}" stroke-width="1"/>
     <rect x="${edge - 7}" y="${edge - 7}" width="${f(w + 14)}" height="${f(h + 14)}" fill="none" stroke="${INK}" stroke-width="1.400"/>
     <path d="${ticks.join('')}" stroke="${INK}" stroke-width="4" opacity=".75"/>
     <g class="sail-in"><g class="token" transform="translate(${f(at.cx + at.size * 1.25)} ${f(at.cy - at.size * 0.75)}) scale(${f(unit * 1.15)})"><g class="bob" stroke="${INK}" stroke-width="1" stroke-linejoin="round">${SHIP}</g></g></g></svg>`;
-  return { svg, spots: spots.map(({ cx, cy, size }) => ({ x: cx, y: cy, r: Math.max(24, size * 1.3) })), legs: course, serpent: { x: edge + w * 0.35, y: edge + h * 0.385 } };
+  return { svg, rose, spots: spots.map(({ cx, cy, size }) => ({ x: cx, y: cy, r: Math.max(24, size * 1.3) })), legs: course, serpent: { x: edge + w * 0.35, y: edge + h * 0.385 } };
 }

@@ -115,6 +115,16 @@ export function recordVoyage(map, stars) {
   return voyage;
 }
 
+/* Maps won on the open sea, with the stars of each. */
+export const getSea = () => read('sea', { sailed: 0, stars: [] });
+export function addToSea(stars) {
+  const sea = getSea();
+  sea.sailed++;
+  sea.stars.push(stars);
+  write('sea', sea);
+  return sea;
+}
+
 /* The hoard: how many of each variant of each kind were brought home, and their total worth. */
 export function getHoard() {
   const hoard = { counts: {}, worth: 0, ...read('hoard', {}) };

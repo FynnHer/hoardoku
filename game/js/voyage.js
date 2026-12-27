@@ -35,7 +35,16 @@ export const TOTAL_MAPS = ISLANDS.length * PER_ISLAND;
 
 /** The island and the place on it of voyage map number n. */
 export const placeOf = (n) => ({ island: Math.floor(n / PER_ISLAND), stop: n % PER_ISLAND });
-export const mapOf = (n) => ISLANDS[placeOf(n).island].maps[placeOf(n).stop];
+export function mapOf(n) {
+  const map = ISLANDS[placeOf(n).island].maps[placeOf(n).stop];
+  // 14 fields in a row are too small to hit on a narrow phone.
+  return map.size > 12 && globalThis.innerWidth < 400 ? { ...map, size: 12 } : map;
+}
+
+/* After the last island: routes of ten maps each on the open sea. */
+export const MAPS_PER_ROUTE = 10;
+const ROUTES = ['The Amber Passage', 'The Widow’s Current', 'The Long Quiet', 'The Lemon Run', 'The Gannet’s Way', 'The Lantern Line', 'The Queen’s Detour', 'The Way Home'];
+export const routeName = (i) => ROUTES[i % ROUTES.length] + (i < ROUTES.length ? '' : ` ${Math.floor(i / ROUTES.length) + 1}`);
 export const starsOn = (voyage, island) =>
   Array.from({ length: PER_ISLAND }, (_, i) => voyage.stars[island * PER_ISLAND + i] ?? 0);
 export const allStars = (voyage) => Object.values(voyage.stars).reduce((sum, n) => sum + n, 0);

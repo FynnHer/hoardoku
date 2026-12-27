@@ -1,20 +1,20 @@
 import { SIZES, ULTRA_SIZES, DIFFICULTIES, formatLevelCode, nextStep } from './generator.js';
 import { getLevel, prepareNext, takeNext } from './levels.js';
 import { createBoard, EMPTY, MARK, CHEST, SKULL } from './board.js';
-import { describeStep, cellsOfUnits } from './hints.js';
+import { describeStep, shortStep, cellsOfUnits } from './hints.js';
 import { announceLoss, announceWin, emitEvent, setStarter } from './hooks.js';
 import {
   KINDS, RARITY, SECRET_KIND, SETS, drawTreasure, drawingOf, foundIn, keyOf, kindOf, liesOn, nameOf, plainName, rankOf, sprite, worthOf,
 } from './treasures.js';
 import {
-  ISLANDS, LOOKS, PER_ISLAND, TOTAL_MAPS, allStars, isUnlocked, mapOf, parMs, placeOf, starsFor, starsOn,
+  ISLANDS, LOOKS, MAPS_PER_ROUTE, PER_ISLAND, TOTAL_MAPS, allStars, isUnlocked, mapOf, parMs, placeOf, routeName, starsFor, starsOn,
 } from './voyage.js';
 import { drawSeaChart } from './seachart.js';
 import { describeRun } from './challenge.js';
 import * as store from './store.js';
 
 const LIVES = 3;
-const DOUBLE_TAP_MS = 280;
+const DOUBLE_TAP_MS = 320;
 const HINTS = 3; // more are possible, but they cost the star for time
 const HINT_PENALTY_MS = 20_000;
 const DIG_PENALTY_MS = 20_000;
@@ -104,6 +104,8 @@ function renderSetup() {
   $('start').textContent = `Play ${choice.size}×${choice.size}, ${choice.difficulty}`;
 }
 
+let showResult = null; // set while a result is about to appear
+
 /** Leaves a map the way the phone's back button does. */
 function goHome() {
   if (history.state?.map) history.back();
@@ -112,6 +114,12 @@ function goHome() {
 
 addEventListener('popstate', () => {
   if ($('game').hidden) return;
+  if (showResult) {
+    // Left between the last dig and its result: the result first.
+    history.pushState({ map: true }, '');
+    showResult();
+    return;
+  }
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   showHome();
 });
@@ -167,7 +175,7 @@ function renderChart() {
   const { clientWidth, clientHeight } = root;
   if (!clientWidth || clientHeight < 60) return;
   const voyage = store.getVoyage();
-  const { svg, spots, serpent, legs } = drawSeaChart(clientWidth, clientHeight, voyage, chosen);
+  const { svg, spots, serpent, legs, rose } = drawSeaChart(clientWidth, clientHeight, voyage, stage < TOTAL_MAPS ? chosen : -1);
   root.querySelector('.drawing').innerHTML = svg;
   root.querySelector('.spots').replaceChildren(
     ...spots.map(({ x, y, r }, i) => {
@@ -179,12 +187,24 @@ function renderChart() {
       spot.onclick = () => {
         chosen = i;
         const next = Math.min(voyage.done, TOTAL_MAPS);
-        stage = placeOf(next).island === i || !known ? next : i * PER_ISLAND;
+        stage = !known || (next < TOTAL_MAPS && placeOf(next).island === i) ? next : i * PER_ISLAND;
         renderVoyage();
       };
       return spot;
     }),
   );
+  if (voyage.done >= TOTAL_MAPS) {
+    const sea = document.createElement('button');
+    sea.style.cssText = `left:${rose.x - 32}px;top:${rose.y - 32}px;width:64px;height:64px`;
+    sea.setAttribute('aria-label', 'The open sea');
+    sea.onclick = () => {
+      stage = TOTAL_MAPS;
+      renderVoyage();
+    };
+    root.querySelector('.spots').append(sea);
+  }
+  root.style.setProperty('--to-x', `${spots.at(-1).x - serpent.x - 40}px`);
+  root.style.setProperty('--to-y', `${spots.at(-1).y - serpent.y + 34}px`);
   $('ship').style.cssText = `left:${serpent.x}px;top:${serpent.y}px`;
   // A new drawing picks the trip up where the old one was.
   const here = placeOf(Math.min(voyage.done, TOTAL_MAPS - 1)).island;
@@ -214,11 +234,11 @@ function playFinale() {
   const wait = calm.matches ? 0 : 6400;
   setTimeout(() => {
     if ($('home').hidden) return;
-    chart.classList.add('kraken');
+    chart.classList.add('kraken', 'finale');
     emitEvent('secret');
   }, wait);
   setTimeout(() => {
-    chart.classList.remove('kraken');
+    chart.classList.remove('kraken', 'finale');
     if ($('home').hidden || document.querySelector('dialog[open]')) return;
     const { counts } = store.getHoard();
     $('finale-art').innerHTML = sprite(`${SECRET_KIND}0`);
@@ -232,13 +252,26 @@ function renderVoyage() {
   const island = ISLANDS[chosen];
   const known = voyage.done >= chosen * PER_ISLAND;
   const atSea = stage >= TOTAL_MAPS;
+  const { sailed, stars: seaStars } = store.getSea();
+  const route = Math.floor(sailed / MAPS_PER_ROUTE);
   $('star-total').querySelector('span').textContent = allStars(voyage);
   $('star-total').setAttribute('aria-label', `${allStars(voyage)} of ${TOTAL_MAPS * 3} stars`);
   $('island-name').textContent = known ? island.name : 'Uncharted';
   $('island-text').textContent = known ? (voyage.done >= TOTAL_MAPS && chosen === ISLANDS.length - 1 ? 'The voyage is done. Tap the sea serpent to see the ending again.' : island.text) : `Finish ${ISLANDS[chosen - 1].name} and the chart will tell you more.`;
-  $('stops').replaceChildren(
-    ...island.maps.map((map, i) => {
+  if (atSea) {
+    $('island-name').textContent = routeName(route);
+    $('island-text').textContent = `Ten maps of any kind, and the route is yours.${route ? ` ${route} ${route === 1 ? 'route' : 'routes'} sailed so far.` : ''}`;
+  }
+  $('stops').classList.toggle('route', atSea);
+  if (atSea) {
+    $('stops').innerHTML = Array.from({ length: MAPS_PER_ROUTE }, (_, i) => {
+      const done = i < sailed % MAPS_PER_ROUTE;
+      return `<i class="${done ? 'done' : ''}">${done ? seaStars[route * MAPS_PER_ROUTE + i] : ''}</i>`;
+    }).join('');
+  } else $('stops').replaceChildren(
+    ...island.maps.map((_, i) => {
       const n = chosen * PER_ISLAND + i;
+      const map = mapOf(n);
       const stars = voyage.stars[n] ?? 0;
       const open = n <= voyage.done;
       const stop = document.createElement('button');
@@ -286,7 +319,7 @@ function sail() {
   if (stage < TOTAL_MAPS) return openGame({ ...mapOf(stage), stage, title: stageTitle(stage) });
   const map = sea ?? planSea();
   sea = null;
-  return openGame({ ...map, title: map.special ? SPECIALS[map.special].name : '' });
+  return openGame({ ...map, stage: TOTAL_MAPS, title: map.special ? SPECIALS[map.special].name : `Open sea, ${map.size}×${map.size}` });
 }
 
 /* ------------------------------------------------------------------ */
@@ -300,7 +333,10 @@ const board = createBoard($('board'), {
   tap,
   stroke,
   strokeEnd: save,
-  dig: (a) => tryDig(a),
+  dig: (a) => {
+    forgetTap();
+    tryDig(a);
+  },
   treasureArt: (a) => !store.settings.performance && game?.finds[a] && drawingOf(game.finds[a]),
   stateOf: (a) => game?.cells[a] ?? EMPTY,
 });
@@ -372,6 +408,7 @@ function dress(special) {
 
 function stopGame() {
   opening++;
+  showResult = null;
   if (game) {
     stopClock();
     save();
@@ -414,13 +451,13 @@ const forgetTap = () => (lastTap.cell = -1);
 let digging = false; // the spade button: one tap digs
 
 /** One tap sets or removes a mark. A quick second tap on the same field digs. */
-function tap(a) {
+function tap(a, now = performance.now()) {
   if (!canPlay()) return;
   if (digging) {
     tryDig(a);
     return;
   }
-  const now = performance.now();
+  // The time of the touch itself, so that a busy phone does not break a double tap.
   if (lastTap.cell === a && now - lastTap.at < DOUBLE_TAP_MS) {
     lastTap.cell = -1;
     tryDig(a);
@@ -497,7 +534,7 @@ function dig(a) {
     emitEvent('mistake', { livesLeft: game.lives });
     game.timeMs += DIG_PENALTY_MS;
     flashPenalty(DIG_PENALTY_MS);
-    const tip = !store.settings.digButton && store.once('digTip') ? ' Dug by accident? Settings has a Dig button.' : '';
+    const tip = !store.settings.digButton && store.once('digTip') ? ' Prefer a Dig button? See Settings.' : '';
     say((game.lives === 1 ? 'Nothing here. One coin left.' : 'Nothing here. That dig cost a coin and 20 seconds.') + tip);
     if (game.lives === 0) lose();
     return;
@@ -570,7 +607,7 @@ function hint() {
     }
   }
   if (!free) {
-    if (game.hintsUsed === HINTS) text += ' From now on hints also cost the time star.';
+    if (game.hintsUsed === HINTS) text += ' Hints now cost the time star.';
     game.hintsUsed++;
     game.timeMs += HINT_PENALTY_MS;
     flashPenalty(HINT_PENALTY_MS);
@@ -613,20 +650,23 @@ function guide() {
   if (chests.length > 1) {
     game.guided = true;
     board.highlight();
-    say('The rest is yours. You never have to guess. Stuck? Tap Hint, it is free on this map.');
+    board.point(null);
+    say('The rest is yours. You never have to guess, and on this map hints are free.');
     return;
   }
   const around = chests.flatMap(ruledOutBy).filter((a) => game.cells[a] === EMPTY);
   if (around.length) {
     board.highlight([...chests, ...around], around);
-    say('Found! Its row, its column, its colour and every field around it are now empty. Swipe across the framed fields.');
+    const beside = around.findIndex((a) => around.includes(a + 1) && Math.floor(a / size) === Math.floor((a + 1) / size));
+    board.point(around[Math.max(0, beside)], beside < 0 ? 'tap' : 'swipe');
+    say('Found! Its row, column, colour and neighbours are empty now. Swipe across the framed fields.');
     return;
   }
   const step = nextStep(size, regions, chests, [...cellsWith(MARK).filter((a) => !treasureAt(a)), ...cellsWith(SKULL)]);
   const focus = step.place === undefined ? step.remove : [step.place];
   board.highlight([...cellsOfUnits([...step.units, ...step.targets], size, regions), ...focus], focus);
-  const todo = step.place === undefined ? 'Tap the framed fields once to cross them out.' : 'Double tap it to dig.';
-  say(`${describeStep(step, size, board.colourName)} ${todo}`);
+  board.point(focus.find((a) => game.cells[a] === EMPTY) ?? focus[0], step.place === undefined ? 'tap' : 'double');
+  say(step.place === undefined ? `${shortStep(step, size, board.colourName)} Tap the framed fields.` : 'Only one field is left here. Double tap it to dig.');
 }
 
 /* End of a game */
@@ -663,6 +703,8 @@ function win() {
   if (done.hintsUsed) info += ` ${done.hintsUsed} ${done.hintsUsed === 1 ? 'hint' : 'hints'} included.`;
   else if (flawless.run > 2) info += ` ${flawless.run} flawless maps in a row.`;
   $('win-info').textContent = info;
+  // On short screens the finds need the room more than the ordinary news does.
+  $('win-info').classList.toggle('plain-news', !learning && !(isRecord && previous) && !done.hintsUsed && flawless.run < 3);
 
   // Dailies and challenges are ranked by time, so they have no stars.
   const stars = starsFor({ mistakes, timeMs: done.timeMs, size, difficulty });
@@ -673,7 +715,11 @@ function win() {
     .join('');
 
   let islandDone = null;
-  if (done.stage !== undefined) {
+  let routeDone = null;
+  if (done.stage >= TOTAL_MAPS) {
+    const { sailed } = store.addToSea(stars.filter(Boolean).length);
+    if (sailed % MAPS_PER_ROUTE === 0) routeDone = routeName(sailed / MAPS_PER_ROUTE - 1);
+  } else if (done.stage !== undefined) {
     const { island } = placeOf(done.stage);
     const reached = store.getVoyage().done;
     const voyage = store.recordVoyage(done.stage, stars.filter(Boolean).length);
@@ -689,6 +735,7 @@ function win() {
   renderNews(news);
   $('win-title').textContent = learning ? 'Your first hoard'
     : islandDone !== null ? `${ISLANDS[islandDone].name} is yours`
+    : routeDone ? `${routeDone} is sailed`
     : done.special === 'cursed' ? 'Curse broken'
     : isRecord && previous ? 'New record'
     : !mistakes && !done.hintsUsed ? 'Flawless'
@@ -713,14 +760,17 @@ function win() {
   }
   if (!fast) board.celebrate();
   const ticket = opening;
-  setTimeout(() => {
+  showResult = () => {
+    if (!showResult) return;
+    showResult = null;
     if (ticket !== opening) return;
     if (!fast) rainCoins();
     $('win').showModal();
     $('win').scrollTop = 0;
     $('win-next').focus({ preventScroll: true });
     if (!fast && !calm.matches) bringHome(done);
-  }, fast ? 0 : 1300);
+  };
+  setTimeout(showResult, fast ? 0 : 1300);
 }
 
 /** Rewards as cards to tap. Those that do not fit are only counted. */
@@ -807,7 +857,10 @@ function lose() {
   const done = finish();
   const target = done.meta?.target;
   store.recordFlawless(false);
-  $('lose-reason').textContent = done.special === 'cursed' ? 'The curse struck, and the crew has fled without the treasure.' : 'Three wrong digs, and the crew has turned back without the treasure.';
+  $('lose-reason').textContent = done.special === 'cursed' ? 'One wrong dig was all it took, and the crew has fled.' : 'Three wrong digs, and the crew has turned back without the treasure.';
+  const found = Object.keys(done.finds).length;
+  $('lose-title').textContent = done.special === 'cursed' ? 'The curse struck' : 'Out of coins';
+  $('lose-found').textContent = found ? `You had found ${found} of ${done.level.size} treasures.` : '';
   $('lose-target').textContent = target ? `Time to beat: ${describeRun(target)}.` : '';
   emitEvent('loss');
   announceLoss(resultOf(done));
@@ -824,6 +877,8 @@ function lose() {
 function bringHome(done) {
   const goals = [...$('haul').children];
   const layer = $('flyers');
+  // The sheet is still sliding up. Aim at where its slots will come to rest.
+  const rise = new DOMMatrixReadOnly(getComputedStyle($('win')).transform).f;
   const worth = Number($('haul-text').dataset.worth);
   const [from, to] = $('haul-bar').dataset.shares.split(' ');
   $('haul-bar').style.setProperty('--share', from);
@@ -833,7 +888,8 @@ function bringHome(done) {
     layer.showPopover();
     goals.forEach((goal, i) => {
       const a = board.boxOf(Number(goal.dataset.cell));
-      const b = goal.getBoundingClientRect();
+      const slot = goal.getBoundingClientRect();
+      const b = { left: slot.left, top: slot.top - rise, width: slot.width, height: slot.height };
       const flyer = document.createElement('div');
       flyer.innerHTML = goal.innerHTML;
       flyer.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px`;
@@ -847,7 +903,7 @@ function bringHome(done) {
           { transform: `translate(${x * 0.45}px, ${y * 0.45 - 50}px) scale(1.7)`, offset: 0.55 },
           { transform: 'none' },
         ],
-        { duration: 620, delay: 180 + i * 60, easing: 'cubic-bezier(.4, 0, .3, 1)', fill: 'backwards' },
+        { duration: 620, delay: 320 + i * 60, easing: 'cubic-bezier(.4, 0, .3, 1)', fill: 'backwards' },
       ).onfinish = () => {
         flyer.remove();
         goal.style.visibility = '';
@@ -856,7 +912,7 @@ function bringHome(done) {
       };
     });
   }
-  const start = performance.now() + 500;
+  const start = performance.now() + 640;
   const count = (now) => {
     if (!$('win').open) return;
     const share = Math.min(1, Math.max(0, (now - start) / lands));
@@ -971,11 +1027,13 @@ function showStory(set, found) {
 function sayFind(find, isNew) {
   const { rarity } = kindOf(find);
   const note = [rarity > 1 && `${RARITY[rarity]} find`, isNew && 'new to your hoard'].filter(Boolean).join(', ');
+  $('message').classList.remove('long');
   $('message').innerHTML = `<strong class="r${rarity}">${nameOf(find)}</strong>${note ? `<span>${capital(note)}</span>` : ''}`;
 }
 
 function say(text) {
   $('message').textContent = text;
+  $('message').classList.toggle('long', text.length > 105);
 }
 
 function renderStatus() {
@@ -1018,8 +1076,10 @@ function renderToolsFor(g) {
   $('hint').querySelector('span').textContent = live && g.pendingHint ? 'Do it' : 'Hint';
   $('hint').classList.toggle('active', Boolean(live && g.pendingHint));
   $('hint-count').textContent = left || '+';
+  $('hint-count').hidden = g?.mode === 'tutorial';
   $('pause').disabled = g === null || g !== game;
-  $('spade').hidden = !store.settings.digButton;
+  // Fields too small for a safe double tap get the button in any case.
+  $('spade').hidden = !store.settings.digButton && !(g && $('board').clientWidth / g.level.size < 29);
   $('spade').disabled = !live;
   $('spade').setAttribute('aria-pressed', digging);
 }
@@ -1248,7 +1308,7 @@ function renderLooks() {
 
 function applySettings() {
   document.documentElement.dataset.look = store.settings.look;
-  if (!store.settings.digButton) digging = false;
+
   document.documentElement.toggleAttribute('data-performance', store.settings.performance);
   if (!game) return;
   board.show(game.level, { letters: store.settings.letters, flat: store.settings.performance });
@@ -1296,6 +1356,11 @@ document.addEventListener(
   (e) => e.target.closest('button, summary') && emitEvent('tap'),
   true,
 );
+addEventListener('keydown', (e) => {
+  if (!game || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+  const act = { h: hint, u: undo, p: () => (canPlay() ? pause() : resume()) }[e.key.toLowerCase()];
+  act?.();
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
 });
@@ -1310,6 +1375,9 @@ addEventListener('hashchange', () => location.hash.includes('level=') && showTab
 addEventListener('gesturestart', (e) => e.preventDefault());
 setStarter((options) => openGame(options.title === FIRST_MAP.title ? FIRST_MAP : options));
 renderRuleDemo();
+$('sea-chart').classList.add('opening');
+setTimeout(() => $('sea-chart').classList.remove('opening'), 2600);
+$('lose-art').innerHTML = sprite('skullgold0');
 const left = location.hash.includes('level=') ? null : store.findSave(store.getOpenMap());
 showHome();
 // Closed or reloaded in the middle of a map: back to it, paused.

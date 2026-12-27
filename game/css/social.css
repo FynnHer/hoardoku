@@ -12,11 +12,13 @@
 .social-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .social-week button, .social-month button { min-height: 34px; padding: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px rgb(43 23 13 / .4); text-align: center; font-weight: 700; }
 .social-month { display: none; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
+.social-month-head { display: none; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; }
+.social-month-head button { min-height: 40px; font-size: 26px; line-height: 1; }
 .social-month b { font-size: 14px; opacity: .75; }
 .social-week .found, .social-month .found { background: linear-gradient(#f6cd74, #cf942c); color: var(--ink); }
 .social-week .late, .social-month .late { background: repeating-linear-gradient(135deg, #ecc471 0 3px, transparent 3px 7px); }
 .social-card .today { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .social-card [aria-pressed='true'] { box-shadow: inset 0 0 0 2.5px var(--blood); }
-@media (min-height: 780px) and (orientation: portrait) { .social-month { display: grid; } .social-week { display: none; } .social-month button { min-height: 38px; } }
+@media (min-height: 780px) and (orientation: portrait) { .social-month, .social-month-head { display: grid; } .social-week { display: none; } .social-month button { min-height: 38px; } }
 .social-status:empty { display: none; }
 @media (max-width: 359px) { .social-share .social-row { flex-wrap: nowrap; gap: 6px; } .social-share .social-button { padding: 8px; font-size: 16px; } }

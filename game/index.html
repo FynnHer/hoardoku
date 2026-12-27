@@ -28,11 +28,6 @@
   </symbol>
   <symbol id="cross" viewBox="0 0 48 48"><path d="M13 13l22 22M35 13L13 35" fill="none" stroke="#24120a" stroke-width="12.500" stroke-linecap="round"/><path d="M13 13l22 22M35 13L13 35" fill="none" stroke="#fff" stroke-width="7.500" stroke-linecap="round"/></symbol>
   <symbol id="wrong" viewBox="0 0 48 48"><path d="M12 12l24 24M36 12L12 36" fill="none" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path d="M12 12l24 24M36 12L12 36" fill="none" stroke="#c3141f" stroke-width="9.500" stroke-linecap="round"/></symbol>
-  <symbol id="skull" viewBox="0 0 48 48">
-    <path d="M24 5c-10 0-17 6.500-17 16 0 6 3 9.500 6.500 11.500V38a4 4 0 0 0 4 4h13a4 4 0 0 0 4-4v-5.500C38 30.500 41 27 41 21 41 11.500 34 5 24 5z" fill="#fffaf0" stroke="#a31f2b" stroke-width="3"/>
-    <ellipse cx="17" cy="22" rx="4.500" ry="5" fill="#a31f2b"/><ellipse cx="31" cy="22" rx="4.500" ry="5" fill="#a31f2b"/>
-    <path d="M24 27l-2.500 4.500h5zM20 36v5M24 36v5M28 36v5" fill="#a31f2b" stroke="#a31f2b" stroke-width="1.800"/>
-  </symbol>
   <symbol id="compass" viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="#4a2a14" stroke-width="2"/><path d="M24 5l5 19H19z" fill="#a31f2b"/><path d="M24 43l5-19H19z" fill="#4a2a14"/><circle cx="24" cy="24" r="2.500" fill="#e9cf98"/></symbol>
   <symbol id="star" viewBox="0 0 32 32"><path d="M16 2.500l4.100 8.700 9.400 1.200-6.900 6.600 1.700 9.400L16 23.800l-8.300 4.600 1.700-9.400-6.900-6.600 9.400-1.200z"/></symbol>
   <symbol id="lock" viewBox="0 0 24 24"><path d="M5 11h14v10H5z"/><path d="M8 11V7.500a4 4 0 0 1 8 0V11" fill="none" stroke="currentColor" stroke-width="2.500"/></symbol>
@@ -155,11 +150,14 @@
 
 <dialog id="win" class="sheet" aria-labelledby="win-title">
   <div class="coins" aria-hidden="true"></div>
+  <div class="win-side">
   <h2 id="win-title">Hoard found</h2>
   <p id="win-time" class="big-time"></p>
   <ul id="win-stars" class="win-stars"></ul>
   <p id="win-info"></p>
   <ul id="haul" class="haul"></ul>
+  </div>
+  <div class="win-side">
   <span class="meter" id="haul-bar"></span>
   <p id="haul-text"></p>
   <div id="win-news" class="news"></div>
@@ -167,12 +165,14 @@
   <button id="win-next" class="primary">Next map</button>
   <button id="win-harder" class="plain"></button>
   <button id="win-home" class="plain">Back to start</button>
+  </div>
 </dialog>
 
 <dialog id="lose" class="sheet" aria-labelledby="lose-title">
-  <svg class="sheet-art" aria-hidden="true"><use href="#skull"/></svg>
+  <div id="lose-art" class="sheet-art"></div>
   <h2 id="lose-title">Out of coins</h2>
   <p id="lose-reason"></p>
+  <p id="lose-found"></p>
   <p id="lose-target"></p>
   <p>You can try this map again, but only a first try counts for best times.</p>
   <button id="lose-retry" class="primary">Try this map again</button>
@@ -189,10 +189,11 @@
   <dl class="moves">
     <dt>Tap</dt><dd>Cross out a field, or remove its cross.</dd>
     <dt>Swipe</dt><dd>Cross out many. Start on a cross to erase.</dd>
-    <dt>Double tap</dt><dd>Dig. A wrong dig costs a coin and 20 seconds.</dd>
+    <dt>Double tap</dt><dd>Dig. Or hold a field. A wrong dig costs a coin and 20 seconds.</dd>
     <dt>Hint</dt><dd>Shows the next step, and adds 20 seconds.</dd>
   </dl>
   <p><b>You never have to guess.</b></p>
+  <p class="keys">Keys: arrows, Space to cross out, Enter to dig, H hint, U undo, P pause.</p>
   <form method="dialog"><button class="primary">Got it</button></form>
   <button id="lesson" class="plain">Play the lesson map</button>
 </dialog>

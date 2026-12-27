@@ -203,6 +203,12 @@ await page.reload();
 await page.locator('#sail').tap();
 await ready();
 assert.equal(await page.locator('#level-title').textContent(), 'Golden map');
+
+// Holding a field digs, too.
+const seaLevel = await page.evaluate(() => JSON.parse(localStorage.getItem('hoardoku.saves'))[0].level);
+const held = page.locator('.cell').nth(seaLevel.solution[0]);
+await held.click({ delay: 700 });
+assert.equal(await state(seaLevel.solution[0]), '2', 'holding digs');
 await shot('9e-golden');
 await page.evaluate(() => localStorage.removeItem('test.lucky'));
 await page.reload();

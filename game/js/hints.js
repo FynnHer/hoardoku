@@ -36,6 +36,15 @@ export function describeStep(step, size, colourName) {
   }
 }
 
+/** The same in a few words, for the first map. */
+export function shortStep(step, size, colourName) {
+  if (step.kind !== 'confined') return describeStep(step, size, colourName);
+  const name = (u) => (u < size ? `row ${u + 1}` : u < 2 * size ? `column ${u - size + 1}` : colourName(u - 2 * size).replace(' region', ''));
+  const [unit, target] = [list(step.units.map(name)), list(step.targets.map(name))];
+  const text = `${unit.replace('the ', '')} fits only into ${target}, so the rest of ${target} is empty.`;
+  return text[0].toUpperCase() + text.slice(1);
+}
+
 /** Every cell of the given units, for highlighting. */
 export function cellsOfUnits(units, size, regions) {
   return regions.flatMap((g, a) => {
