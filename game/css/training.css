@@ -69,9 +69,6 @@
 
 /* The way in */
 .hero h1.knock { animation: nudge .22s; }
-.nb-mark { display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto 0 8px; color: #ffd77f; }
-.nb-mark svg { width: 27px; height: 27px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.nb-clue { font: italic 500 16px/1.25 'Alegreya Sans', sans-serif; opacity: .85; }
 
 @media (orientation: portrait) and (max-height: 719px) {
   #training { padding-top: calc(2px + var(--safe-top)); padding-bottom: calc(6px + var(--safe-bottom)); }
@@ -98,7 +95,6 @@
   #nb-scenes .quiet { padding: 4px 7px; }
   .nb-seals i { width: 11px; height: 11px; }
   .nb-tiles small { font-size: 13px; gap: 5px; }
-  .nb-mark { width: 44px; margin-left: 2px; }
 }
 /* Held sideways: the map on the left, everything else beside it */
 @media (orientation: landscape) and (max-height: 520px) {

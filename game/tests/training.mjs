@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { openGameInBrowser } from './browser.mjs';
 import { CHAPTERS } from '../js/notebook.js';
 
-const { page, errors, shot, ready, noOverflow, close, url } = await openGameInBrowser();
+const { page, errors, shot, noOverflow, close, url } = await openGameInBrowser();
 const { PART } = process.env;
 const text = (id) => page.locator(id).textContent();
 const kept = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => !/notebook|audio/.test(k)).sort()));
@@ -19,7 +19,6 @@ await page.evaluate(() => {
 });
 await page.reload();
 await page.waitForTimeout(1900);
-assert(await page.locator('#notebook').isHidden(), 'nothing gives the notebook away');
 const before = await kept();
 
 const knock = async (times) => { for (let i = 0; i < times; i++) await page.locator('#home h1').tap(); };
@@ -33,12 +32,16 @@ await page.waitForSelector('#training:not([hidden])');
 assert.match(await text('#nb-intro'), /board gives way/);
 await shot('t1-found');
 
-// The way back, and the way in that stays
+// The way back. The start screen still gives nothing away
 await page.goBack();
 await page.waitForSelector('#home:not([hidden])');
 assert(await page.locator('#training').isHidden());
 await shot('t2-home');
-await page.locator('#notebook').tap();
+assert.equal(await page.locator('#home .hero button').count(), 1, 'only the stars stand beside the title');
+await page.waitForTimeout(1600);
+await knock(5);
+await page.waitForSelector('#training:not([hidden])');
+assert.match(await text('#nb-intro'), /lesson and practice/);
 assert.equal(await page.locator('.nb-tiles button').count(), CHAPTERS.length);
 
 const cell = (a) => page.locator('#nb-board .cell').nth(a);
@@ -181,7 +184,8 @@ for (const [width, height] of [[320, 568], [375, 553], [375, 667], [360, 640], [
     const out = await spills();
     if (out.length) console.log(`  ${what} at ${name} spills: ${out.join('; ')}`), (process.exitCode = 1);
   };
-  await page.locator('#notebook').click();
+  await knock(5);
+  await page.waitForSelector('#training:not([hidden])');
   await page.waitForTimeout(400); // it slides in
   await check('contents');
   await shot(`u-${name}-contents`);
@@ -204,25 +208,6 @@ for (const [width, height] of [[320, 568], [375, 553], [375, 667], [360, 640], [
   await shot(`u-${name}-home`);
 }
 
-}
-
-// Whoever loses a map gets the clue, until the notebook is found.
-await page.setViewportSize({ width: 390, height: 844 });
-for (const found of [true, false]) {
-  await page.evaluate((yes) => localStorage.setItem('hoardoku.notebook', JSON.stringify({ found: yes, chapters: {} })), found);
-  await page.evaluate(async () => (await import('./js/hooks.js')).startLevel({ size: 6, difficulty: 'easy', seed: `CLUE${Math.floor(Math.random() * 1e6)}`, mode: 'custom' }));
-  await ready();
-  const level = await page.evaluate(() => JSON.parse(localStorage.getItem('hoardoku.saves'))[0].level);
-  for (let row = 0; row < 3; row++) {
-    const c = page.locator('#board .cell').nth(row * 6 + ((level.solution[row] + 1) % 6));
-    await page.waitForTimeout(350);
-    await c.tap();
-    await c.tap();
-  }
-  await page.waitForSelector('#lose[open]');
-  assert.equal(await page.locator('.nb-clue').isVisible(), !found);
-  if (!found) await shot('t10-clue');
-  await page.locator('#lose-home').tap();
 }
 
 assert.deepEqual(errors, []);

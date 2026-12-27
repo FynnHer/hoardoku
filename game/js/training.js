@@ -1,11 +1,11 @@
 /**
  * The secret notebook: lessons and timed practice for getting fast. Builds its own screen, keeps its own
- * records and never touches the voyage, the hoard or the best times. Knock five times on the title to find it.
+ * records and never touches the voyage, the hoard or the best times. Knock five times on the title to open it: nothing in the game says so.
  */
 import { CHAPTERS, HANDS, SHAPES, explain, lessonOf, nextFinding } from './notebook.js';
 import { findings, provable, read, roundLength, rulesOut, makePosition } from './drills.js';
 import { createBoard, EMPTY, MARK, CHEST, SKULL } from './board.js';
-import { emitEvent, onLoss } from './hooks.js';
+import { emitEvent } from './hooks.js';
 import * as store from './store.js';
 
 const KNOCKS = 5;
@@ -19,7 +19,6 @@ const SEALS = ['Finished', 'No mistake, no help', 'Fast'];
 const ALL = 7; // three seals as bits
 
 const icon = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
-const BOOK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v18M12 8l4 4M16 8l-4 4"/></svg>';
 
 const screen = document.createElement('main');
 screen.id = 'training';
@@ -86,10 +85,7 @@ function open() {
   $('home').hidden = true;
   screen.hidden = false;
   showContents(first);
-  if (first) {
-    emitEvent('secret');
-    showMark();
-  }
+  if (first) emitEvent('secret');
 }
 
 function close() {
@@ -627,15 +623,6 @@ $('nb-dig').onclick = () => {
 /* ------------------------------------------------------------------ */
 
 const title = document.querySelector('#home h1');
-const mark = document.createElement('button');
-mark.id = 'notebook';
-mark.className = 'nb-mark';
-mark.setAttribute('aria-label', 'Isa Vane’s notebook');
-mark.innerHTML = BOOK;
-mark.onclick = open;
-title.after(mark);
-const showMark = () => { mark.hidden = !store.getNotebook().found; };
-showMark();
 
 let knocks = 0;
 let knockedAt = 0;
@@ -651,10 +638,3 @@ title.addEventListener('click', () => {
   knocks = 0;
   open();
 });
-
-/* Whoever runs out of coins gets a clue. */
-const clue = document.createElement('p');
-clue.className = 'nb-clue';
-clue.textContent = 'Carved into the table: “Stuck? Knock five times on Hoardoku. I. V.”';
-document.getElementById('lose-retry').before(clue);
-onLoss(() => { clue.hidden = store.getNotebook().found; });
