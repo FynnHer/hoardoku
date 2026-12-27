@@ -4,7 +4,7 @@ const M = (size, difficulty, special = null) => ({ size, difficulty, special });
 
 /* x and y place an island on the sea chart, from 0 to 1. look: what its last map unlocks. */
 export const ISLANDS = [
-  { id: 'gull', name: 'Gull Rock', x: 0.17, y: 0.83, r: 0.8, sign: 'palm', look: null,
+  { id: 'gull', name: 'Gull Rock', x: 0.17, y: 0.83, r: 0.8, sign: 'palm', look: 'sand',
     text: 'The Gannet broke up here. Its captain’s chart washed ashore, and now it is yours.',
     maps: [M(6, 'easy'), M(6, 'easy'), M(7, 'easy'), M(6, 'medium'), M(7, 'medium', 'golden')] },
   { id: 'palm', name: 'Palm Haven', x: 0.52, y: 0.86, r: 1, sign: 'palms', look: 'dawn',
@@ -52,7 +52,7 @@ export const LOOKS = [
   ...ISLANDS.filter((i) => i.look).map((i) => ({
     id: i.look,
     island: ISLANDS.indexOf(i),
-    name: { dawn: 'Pale dawn', moss: 'Smugglers’ green', bone: 'Driftwood', velvet: 'Tavern red', ember: 'Embers', lagoon: 'Lagoon blue', deep: 'The deep' }[i.look],
+    name: { sand: 'Warm sand', dawn: 'Pale dawn', moss: 'Smugglers’ green', bone: 'Driftwood', velvet: 'Tavern red', ember: 'Embers', lagoon: 'Lagoon blue', deep: 'The deep' }[i.look],
   })),
 ];
 export const isUnlocked = (look, voyage) => look.island === undefined || voyage.done >= (look.island + 1) * PER_ISLAND;

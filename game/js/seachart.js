@@ -65,11 +65,13 @@ export function drawSeaChart(width, height, voyage, chosen) {
     return `M${f(rose.x)} ${f(rose.y)}l${f(Math.cos(angle) * 900)} ${f(Math.sin(angle) * 900)}`;
   }).join('');
 
+  const course = [];
   const legs = spots.slice(1).map((to, i) => {
     const from = spots[i];
     const bend = i % 2 ? 0.16 : -0.16;
     const mx = (from.cx + to.cx) / 2 + (to.cy - from.cy) * bend;
     const my = (from.cy + to.cy) / 2 - (to.cx - from.cx) * bend;
+    course.push({ from: [from.cx, from.cy], bend: [mx, my], to: [to.cx, to.cy] });
     const sailed = i < here;
     return `<path d="M${f(from.cx)} ${f(from.cy)}Q${f(mx)} ${f(my)} ${f(to.cx)} ${f(to.cy)}" fill="none" stroke="${sailed ? RED : INK}" stroke-width="${sailed ? 2.2 : 1.4}" stroke-dasharray="${sailed ? '7 5' : '1.500 6'}" stroke-linecap="round" opacity="${sailed ? 0.95 : 0.55}"/>`;
   });
@@ -97,11 +99,11 @@ export function drawSeaChart(width, height, voyage, chosen) {
     <defs><clipPath id="sheet"><rect x="${edge}" y="${edge}" width="${f(w)}" height="${f(h)}"/></clipPath></defs>
     <g clip-path="url(#sheet)"><path d="${lines}" stroke="${INK}" stroke-width=".6" opacity=".22"/>
     ${compassRose(rose.x, rose.y, rose.r)}${legs.join('')}
-    <g class="serpent" style="transform-origin:${f(edge + w * 0.35)}px ${f(edge + h * 0.385)}px"><g transform="translate(${f(edge + w * 0.35)} ${f(edge + h * 0.385)}) scale(${f(unit * 0.86)})" stroke="${INK}" stroke-width="1.200" stroke-linejoin="round" fill="none">${SERPENT}</g></g>
-    ${islands.join('')}</g>
+    ${islands.join('')}
+    <g class="serpent" style="transform-origin:${f(edge + w * 0.35)}px ${f(edge + h * 0.385)}px"><g transform="translate(${f(edge + w * 0.35)} ${f(edge + h * 0.385)}) scale(${f(unit * 0.86)})" stroke="${INK}" stroke-width="1.200" stroke-linejoin="round" fill="none">${SERPENT}</g></g></g>
     <rect x="${edge}" y="${edge}" width="${f(w)}" height="${f(h)}" fill="none" stroke="${INK}" stroke-width="1"/>
     <rect x="${edge - 7}" y="${edge - 7}" width="${f(w + 14)}" height="${f(h + 14)}" fill="none" stroke="${INK}" stroke-width="1.400"/>
     <path d="${ticks.join('')}" stroke="${INK}" stroke-width="4" opacity=".75"/>
     <g class="sail-in"><g class="token" transform="translate(${f(at.cx + at.size * 1.25)} ${f(at.cy - at.size * 0.75)}) scale(${f(unit * 1.15)})"><g class="bob" stroke="${INK}" stroke-width="1" stroke-linejoin="round">${SHIP}</g></g></g></svg>`;
-  return { svg, spots: spots.map(({ cx, cy, size }) => ({ x: cx, y: cy, r: Math.max(24, size * 1.3) })), serpent: { x: edge + w * 0.35, y: edge + h * 0.385 } };
+  return { svg, spots: spots.map(({ cx, cy, size }) => ({ x: cx, y: cy, r: Math.max(24, size * 1.3) })), legs: course, serpent: { x: edge + w * 0.35, y: edge + h * 0.385 } };
 }

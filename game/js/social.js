@@ -124,34 +124,62 @@ function challengeCard() {
       close));
 }
 
-function weekRow(today) {
-  return el('ol', { className: 'social-week' }, ...log.week(today).map(({ key, result }) => {
-    const [y, m, d] = key.split('-').map(Number);
-    const letter = new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'narrow' });
-    const day = el('li', { className: result ? 'found' : '', textContent: letter });
-    day.setAttribute('aria-label', `${niceDate(key)}: ${result ? describeRun(result) : 'not found'}`);
-    return day;
+/* The calendar: this month on tall screens, the last seven days on short ones. Past maps stay open. */
+let pickedDay = null; // null: today
+
+function dayButton(key, today, text) {
+  const result = log.get(key);
+  const state = result ? (result.onDay ? 'found' : 'found late') : '';
+  const day = el('button', { type: 'button', className: state, textContent: text, disabled: key > today });
+  day.setAttribute('aria-label', `${niceDate(key)}: ${result ? describeRun(result) : 'not found'}`);
+  day.setAttribute('aria-pressed', key === (pickedDay ?? today));
+  if (key === today) day.classList.add('today');
+  day.onclick = () => {
+    pickedDay = key === today ? null : key;
+    renderHome();
+  };
+  return day;
+}
+
+function calendar(today) {
+  const [y, m] = today.split('-').map(Number);
+  const letter = (date) => date.toLocaleDateString('en-GB', { weekday: 'narrow' });
+  const week = el('div', { className: 'social-week' }, ...log.week(today).map(({ key }) => {
+    const [ky, km, kd] = key.split('-').map(Number);
+    return dayButton(key, today, letter(new Date(ky, km - 1, kd)));
   }));
+  const first = (new Date(y, m - 1, 1).getDay() + 6) % 7; // weeks start on Monday
+  const length = new Date(y, m, 0).getDate();
+  const month = el('div', { className: 'social-month' },
+    ...Array.from({ length: 7 }, (_, i) => el('b', { textContent: letter(new Date(2024, 0, 1 + i)) })),
+    ...Array.from({ length }, (_, i) => dayButton(dateKey(new Date(y, m - 1, i + 1)), today, String(i + 1))));
+  month.children[7].style.gridColumnStart = first + 1;
+  return [week, month];
 }
 
 function dailyCard() {
   const today = dateKey();
-  const spec = dailySpec(today);
-  const done = log.get(today);
+  if (pickedDay >= today) pickedDay = null;
+  const key = pickedDay ?? today;
+  const spec = dailySpec(key);
+  const done = log.get(key);
   const streak = log.streak(today);
   const begun = continueLabel(spec);
-  const warmUp = !done && !begun && getWins() < 3 && spec.difficulty !== 'easy';
+  const warmUp = !pickedDay && !done && !begun && getWins() < 3 && spec.difficulty !== 'easy';
+  const note = warmUp ? 'Today’s is a big one. Warm up first?'
+    : pickedDay && !done ? 'A late find fills the day, but not the streak.'
+    : null;
   return el('section', { className: 'social-card' },
-    el('h2', { textContent: 'Treasure of the day' }),
-    el('p', { textContent: `${niceDate(today)}: ${describe(spec)}. The same map for everyone.` }),
+    el('h2', { textContent: pickedDay ? 'An earlier treasure' : 'Treasure of the day' }),
+    el('p', { textContent: `${niceDate(key)}: ${describe(spec)}. The same map for everyone.` }),
     done ? el('p', { className: 'social-time', textContent: `${done.tries > 1 ? 'Found' : 'Your time'}: ${describeRun(done)}` }) : null,
-    weekRow(today),
+    ...calendar(today),
     streak ? el('p', { textContent: `Streak: ${days(streak)}. Best: ${days(log.bestStreak())}.` }) : null,
     done ? null : coinsLine(spec),
-    warmUp ? el('p', { textContent: 'Today’s is a big one. Warm up first?' }) : null,
+    note ? el('p', { textContent: note }) : null,
     done ? shareButtons(spec, done) : el('div', { className: 'social-row' },
-      el('button', { type: 'button', className: 'social-button', textContent: begun ?? 'Play today’s map',
-        onclick: () => play(dailySpec(dateKey())) }),
+      el('button', { type: 'button', className: 'social-button', textContent: begun ?? (pickedDay ? 'Play this map' : 'Play today’s map'),
+        onclick: () => play(dailySpec(pickedDay ?? dateKey())) }),
       warmUp ? el('button', { type: 'button', className: 'social-button social-quiet', textContent: 'Warm up',
         onclick: () => startLevel({ size: 6, difficulty: 'easy', seed: randomSeed(), title: 'Warm-up' }) }) : null));
 }

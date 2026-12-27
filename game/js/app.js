@@ -15,7 +15,7 @@ import * as store from './store.js';
 
 const LIVES = 3;
 const DOUBLE_TAP_MS = 280;
-const HINTS = 3;
+const HINTS = 3; // more are possible, but they cost the star for time
 const HINT_PENALTY_MS = 20_000;
 const DIG_PENALTY_MS = 20_000;
 
@@ -99,7 +99,8 @@ function renderSetup() {
   chips($('ultra-sizes'), ULTRA_SIZES, 'size', sizeLabel);
   chips($('difficulties'), DIFFICULTIES, 'difficulty', capital);
   const best = store.getBests()[`${choice.size}-${choice.difficulty}`];
-  $('setup-note').textContent = DIFFICULTY_NOTES[choice.difficulty] + (best ? ` Your best: ${formatTime(best)}.` : '');
+  const field = (Math.min(innerWidth, 604) - 30) / choice.size;
+  $('setup-note').textContent = (field < 26 ? 'Its fields are very small on this screen. ' : '') + DIFFICULTY_NOTES[choice.difficulty] + (best ? ` Your best: ${formatTime(best)}.` : '');
   $('start').textContent = `Play ${choice.size}×${choice.size}, ${choice.difficulty}`;
 }
 
@@ -116,15 +117,15 @@ addEventListener('popstate', () => {
 });
 
 function showHome() {
+  store.setOpenMap(null);
   emitEvent('home');
   stopGame();
   $('game').hidden = true;
   $('home').hidden = false;
-  const [save] = store.getSaves();
   const saves = store.getSaves();
-  newcomer = store.getWins() === 0 && !save;
   stage = Math.min(store.getVoyage().done, TOTAL_MAPS);
   chosen = placeOf(Math.min(stage, TOTAL_MAPS - 1)).island;
+  newcomer = store.getVoyage().done === 0 && !saves.some((s) => s.stage === 0);
   renderVoyage();
   // The main button already continues a map of the voyage, this one is for all others.
   const other = saves.find((s) => s.stage === undefined || s.stage !== stage);
@@ -155,7 +156,8 @@ function showTab(name) {
 
 let stage = 0; // the map the main button opens. TOTAL_MAPS: the open sea
 let chosen = 0; // the island on the card
-let cameFrom = null; // an island just finished, for the ship to sail from
+let trip = null; // the ship under way: { from, start, ms }
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const stageTitle = (n) => `${ISLANDS[placeOf(n).island].name} ${placeOf(n).stop + 1}/${PER_ISLAND}`;
 const STAR = '<svg aria-hidden="true"><use href="#star"/></svg>';
@@ -165,7 +167,7 @@ function renderChart() {
   const { clientWidth, clientHeight } = root;
   if (!clientWidth || clientHeight < 60) return;
   const voyage = store.getVoyage();
-  const { svg, spots, serpent } = drawSeaChart(clientWidth, clientHeight, voyage, chosen);
+  const { svg, spots, serpent, legs } = drawSeaChart(clientWidth, clientHeight, voyage, chosen);
   root.querySelector('.drawing').innerHTML = svg;
   root.querySelector('.spots').replaceChildren(
     ...spots.map(({ x, y, r }, i) => {
@@ -184,15 +186,45 @@ function renderChart() {
     }),
   );
   $('ship').style.cssText = `left:${serpent.x}px;top:${serpent.y}px`;
+  // A new drawing picks the trip up where the old one was.
   const here = placeOf(Math.min(voyage.done, TOTAL_MAPS - 1)).island;
-  if (cameFrom !== null && cameFrom !== here) {
-    const [a, b] = [spots[cameFrom], spots[here]];
-    root.querySelector('.sail-in').animate(
-      [{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px)` }, { transform: 'none' }],
-      { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1900, delay: 250, easing: 'ease-in-out', fill: 'backwards' },
-    );
-  }
-  cameFrom = null;
+  const along = trip ? performance.now() - trip.start : Infinity;
+  if (!trip || along > trip.ms || calm.matches) return;
+  const route = legs.slice(trip.from, here).flatMap(({ from, bend, to }) =>
+    Array.from({ length: 12 }, (_, i) => {
+      const t = i / 11;
+      const at = (k) => (1 - t) ** 2 * from[k] + 2 * t * (1 - t) * bend[k] + t ** 2 * to[k];
+      return { transform: `translate(${at(0) - spots[here].x}px, ${at(1) - spots[here].y}px)` };
+    }));
+  if (route.length) root.querySelector('.sail-in').animate(route, { duration: trip.ms, easing: 'ease-in-out', fill: 'backwards' }).currentTime = along;
+}
+
+function sailFrom(island, ms = 2400) {
+  trip = { from: island, start: performance.now() + 250, ms };
+}
+
+/** The end of the voyage: the whole route once more, and what waits under the last cross. */
+function playFinale() {
+  if ($('home').hidden) goHome();
+  showTab('play');
+  chosen = ISLANDS.length - 1;
+  sailFrom(0, 6000);
+  renderVoyage();
+  const chart = $('sea-chart');
+  const wait = calm.matches ? 0 : 6400;
+  setTimeout(() => {
+    if ($('home').hidden) return;
+    chart.classList.add('kraken');
+    emitEvent('secret');
+  }, wait);
+  setTimeout(() => {
+    chart.classList.remove('kraken');
+    if ($('home').hidden || document.querySelector('dialog[open]')) return;
+    const { counts } = store.getHoard();
+    $('finale-art').innerHTML = sprite(`${SECRET_KIND}0`);
+    $('finale-count').textContent = `${allStars(store.getVoyage())} of ${TOTAL_MAPS * 3} stars, ${KINDS.filter((k) => counts[k.id]).length} of ${KINDS.length} treasures.`;
+    $('finale').showModal();
+  }, wait + 3200);
 }
 
 function renderVoyage() {
@@ -203,7 +235,7 @@ function renderVoyage() {
   $('star-total').querySelector('span').textContent = allStars(voyage);
   $('star-total').setAttribute('aria-label', `${allStars(voyage)} of ${TOTAL_MAPS * 3} stars`);
   $('island-name').textContent = known ? island.name : 'Uncharted';
-  $('island-text').textContent = known ? island.text : `Finish ${ISLANDS[chosen - 1].name} and the chart will tell you more.`;
+  $('island-text').textContent = known ? (voyage.done >= TOTAL_MAPS && chosen === ISLANDS.length - 1 ? 'The voyage is done. Tap the sea serpent to see the ending again.' : island.text) : `Finish ${ISLANDS[chosen - 1].name} and the chart will tell you more.`;
   $('stops').replaceChildren(
     ...island.maps.map((map, i) => {
       const n = chosen * PER_ISLAND + i;
@@ -314,7 +346,7 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
   Object.assign(game, { mode, title, meta: meta ?? saved?.meta ?? null, stage: onVoyage });
   dress(game.special);
 
-  board.show(level, { letters: store.settings.letters });
+  board.show(level, { letters: store.settings.letters, flat: store.settings.performance });
   game.cells.forEach((state, a) => state !== EMPTY && board.paint(a, state));
   if (game.pendingHint) showHint();
   renderStatus();
@@ -343,6 +375,7 @@ function stopGame() {
   if (game) {
     stopClock();
     save();
+    store.setOpenMap(null);
   }
   game = null;
 }
@@ -393,7 +426,8 @@ function tap(a) {
     tryDig(a);
     return;
   }
-  lastTap = { cell: a, at: now };
+  // Two quick taps on a cross only take it away and put it back. They never dig.
+  lastTap = { cell: game.cells[a] === MARK ? -1 : a, at: now };
   if (game.cells[a] > MARK) return;
   if (!game.pendingHint) say('');
   const marking = game.cells[a] === EMPTY;
@@ -463,7 +497,8 @@ function dig(a) {
     emitEvent('mistake', { livesLeft: game.lives });
     game.timeMs += DIG_PENALTY_MS;
     flashPenalty(DIG_PENALTY_MS);
-    say(game.lives === 1 ? 'Nothing here. One coin left.' : 'Nothing here. That dig cost a coin and 20 seconds.');
+    const tip = !store.settings.digButton && store.once('digTip') ? ' Dug by accident? Settings has a Dig button.' : '';
+    say((game.lives === 1 ? 'Nothing here. One coin left.' : 'Nothing here. That dig cost a coin and 20 seconds.') + tip);
     if (game.lives === 0) lose();
     return;
   }
@@ -515,7 +550,7 @@ function hint() {
     return;
   }
   const free = game.mode === 'tutorial';
-  if (!free && game.hintsUsed >= HINTS) return;
+
 
   const { size, regions } = game.level;
   const wrongMark = cellsWith(MARK).find(treasureAt);
@@ -535,6 +570,7 @@ function hint() {
     }
   }
   if (!free) {
+    if (game.hintsUsed === HINTS) text += ' From now on hints also cost the time star.';
     game.hintsUsed++;
     game.timeMs += HINT_PENALTY_MS;
     flashPenalty(HINT_PENALTY_MS);
@@ -597,6 +633,7 @@ function guide() {
 
 function finish() {
   stopClock();
+  store.setOpenMap(null);
   store.dropSave(game.level.code);
   store.addTry(game.level.code);
   const done = game;
@@ -619,7 +656,7 @@ function win() {
 
   $('win-time').textContent = formatTime(done.timeMs, fast);
   let info = `${capital(`${size}×${size} ${difficulty}`)}. `;
-  if (learning) info = 'Your first hoard is home.';
+  if (learning) info = 'You know all the rules now.';
   else if (isRecord) info += previous ? `New best time, ${formatTime(previous)} before.` : 'Your first best time for this kind of map.';
   else if (done.attempt > 1) info += 'You played this map before, so this time is not a record.';
   else info += `Your best is ${formatTime(best)}.`;
@@ -629,6 +666,7 @@ function win() {
 
   // Dailies and challenges are ranked by time, so they have no stars.
   const stars = starsFor({ mistakes, timeMs: done.timeMs, size, difficulty });
+  if (done.hintsUsed > HINTS) stars[2] = false;
   $('win-stars').hidden = done.mode === 'daily' || done.mode === 'challenge';
   $('win-stars').innerHTML = ['Hoard found', 'No wrong dig', `Under ${formatTime(parMs({ size, difficulty }))}`]
     .map((text, i) => `<li class="${stars[i] ? 'won' : ''}" style="--i:${i}">${STAR}<span>${text}</span></li>`)
@@ -642,13 +680,19 @@ function win() {
     if (voyage.done > reached && voyage.done % PER_ISLAND === 0) {
       islandDone = island;
       const look = LOOKS.find((l) => l.island === island);
-      news.push(`${ISLANDS[island].name} is yours.${look ? ` New table: ${look.name}, in Settings.` : ''}`);
+      if (look) news.push({ text: `New table: ${look.name}`, label: 'Use it', act: () => wearLook(look.id) });
     }
   }
 
   const promoted = renderHaul(done, store.isFirstWin(code), news);
-  if (store.cannotSave()) news.push('This browser blocks saving, so your progress will be lost.');
-  $('win-news').textContent = news.join(' ');
+  if (store.cannotSave()) news.unshift({ text: 'This browser blocks saving, so your progress will be lost.' });
+  renderNews(news);
+  $('win-title').textContent = learning ? 'Your first hoard'
+    : islandDone !== null ? `${ISLANDS[islandDone].name} is yours`
+    : done.special === 'cursed' ? 'Curse broken'
+    : isRecord && previous ? 'New record'
+    : !mistakes && !done.hintsUsed ? 'Flawless'
+    : 'Hoard found';
   if (promoted) emitEvent('rank');
   if (isRecord && previous) emitEvent('record');
   if (news.length && !store.cannotSave()) emitEvent('unlock');
@@ -673,8 +717,33 @@ function win() {
     if (ticket !== opening) return;
     if (!fast) rainCoins();
     $('win').showModal();
-    $('win-next').focus();
-  }, fast ? 0 : 1500);
+    $('win').scrollTop = 0;
+    $('win-next').focus({ preventScroll: true });
+    if (!fast && !calm.matches) bringHome(done);
+  }, fast ? 0 : 1300);
+}
+
+/** Rewards as cards to tap. Those that do not fit are only counted. */
+function renderNews(news) {
+  const room = innerHeight < 720 ? 1 : 2;
+  $('win-news').replaceChildren(...news.slice(0, room).map(({ text, label, act }) => {
+    const card = document.createElement(act ? 'button' : 'p');
+    card.append(Object.assign(document.createElement('span'), { textContent: text }));
+    if (act) {
+      const go = Object.assign(document.createElement('b'), { textContent: label });
+      card.append(go);
+      card.onclick = () => (go.textContent = act() ?? label);
+    }
+    return card;
+  }));
+  if (news.length > room) $('win-news').append(Object.assign(document.createElement('small'), { textContent: `and ${news.length - room} more in your hoard` }));
+}
+
+function wearLook(id) {
+  store.settings.look = id;
+  store.saveSettings();
+  applySettings();
+  return 'On the table';
 }
 
 function closeResult() {
@@ -699,12 +768,15 @@ function setNextButton({ level: { size, difficulty }, mode, stage: from }, islan
     else label = 'Next: open sea';
     go = sail;
   }
+  $('win-home').hidden = islandDone !== null;
   if (islandDone !== null) {
     // Back to the chart, to see the ship sail on.
-    label = islandDone + 1 < ISLANDS.length ? `Sail to ${ISLANDS[islandDone + 1].name}` : 'Back to the chart';
+    const last = islandDone + 1 === ISLANDS.length;
+    label = last ? 'Under the eighth cross' : `Sail to ${ISLANDS[islandDone + 1].name}`;
     go = () => {
-      cameFrom = islandDone;
       showTab('play');
+      if (last) return playFinale();
+      sailFrom(islandDone);
       goHome();
     };
   }
@@ -748,9 +820,60 @@ function lose() {
   setTimeout(() => ticket === opening && $('lose').showModal(), 700);
 }
 
+/** The finds fly from the map into the sheet, and their worth is counted as they land. */
+function bringHome(done) {
+  const goals = [...$('haul').children];
+  const layer = $('flyers');
+  const worth = Number($('haul-text').dataset.worth);
+  const [from, to] = $('haul-bar').dataset.shares.split(' ');
+  $('haul-bar').style.setProperty('--share', from);
+  const text = $('haul-text').textContent;
+  const lands = 500 + goals.length * 60;
+  if (layer.showPopover) {
+    layer.showPopover();
+    goals.forEach((goal, i) => {
+      const a = board.boxOf(Number(goal.dataset.cell));
+      const b = goal.getBoundingClientRect();
+      const flyer = document.createElement('div');
+      flyer.innerHTML = goal.innerHTML;
+      flyer.style.cssText = `left:${b.left}px;top:${b.top}px;width:${b.width}px`;
+      layer.append(flyer);
+      goal.style.visibility = 'hidden';
+      const x = a.left + a.width / 2 - b.left - b.width / 2;
+      const y = a.top + a.height / 2 - b.top - b.height / 2;
+      flyer.animate(
+        [
+          { transform: `translate(${x}px, ${y}px) scale(${a.width / b.width})` },
+          { transform: `translate(${x * 0.45}px, ${y * 0.45 - 50}px) scale(1.7)`, offset: 0.55 },
+          { transform: 'none' },
+        ],
+        { duration: 620, delay: 180 + i * 60, easing: 'cubic-bezier(.4, 0, .3, 1)', fill: 'backwards' },
+      ).onfinish = () => {
+        flyer.remove();
+        goal.style.visibility = '';
+        goal.classList.add('landed');
+        if (!layer.children.length) layer.hidePopover();
+      };
+    });
+  }
+  const start = performance.now() + 500;
+  const count = (now) => {
+    if (!$('win').open) return;
+    const share = Math.min(1, Math.max(0, (now - start) / lands));
+    if (worth && share < 1) {
+      $('haul-text').textContent = `Worth ${Math.round(worth * share)}`;
+      requestAnimationFrame(count);
+    } else {
+      $('haul-text').textContent = text;
+      $('haul-bar').style.setProperty('--share', to);
+    }
+  };
+  requestAnimationFrame(count);
+}
+
 function rainCoins() {
   const coins = Array.from({ length: 16 }, (_, i) => {
-    const x = (i * 37) % 100;
+    const x = i % 2 ? (i * 7) % 13 : 100 - ((i * 5) % 13) - 8; // beside the text, not across it
     return `<b style="left:${x}%;animation-delay:${(i % 6) * 0.12}s">${sprite('coin0')}</b>`;
   });
   $('win').querySelector('.coins').innerHTML = coins.join('');
@@ -758,14 +881,14 @@ function rainCoins() {
 
 /** Brings the finds of a won map home and shows them on the win sheet. True for a new rank. */
 function renderHaul({ finds, level, special }, isFirst, news) {
-  const list = Object.values(finds);
+  const list = Object.entries(finds).map(([cell, f]) => ({ ...f, cell }));
   const before = store.getHoard();
   const factor = HAUL_FACTOR[level.difficulty] * (SPECIALS[special]?.factor ?? 1);
   const worth = isFirst ? Math.round(list.reduce((sum, f) => sum + worthOf(f), 0) * factor) : 0;
   const after = isFirst ? store.addToHoard(list.map(keyOf), worth) : before;
   $('haul').innerHTML = [...list]
     .sort((a, b) => kindOf(b).rarity - kindOf(a).rarity)
-    .map((f) => `<li class="r${kindOf(f).rarity}${isFirst && !hasVariant(before.counts, f) ? ' new' : ''}" title="${nameOf(f)}">${drawingOf(f)}</li>`)
+    .map((f) => `<li class="r${kindOf(f).rarity}${isFirst && !hasVariant(before.counts, f) ? ' new' : ''}" title="${nameOf(f)}" data-cell="${f.cell}">${drawingOf(f)}</li>`)
     .join('');
   const rank = rankOf(after.worth);
   const promoted = rank.name !== rankOf(before.worth).name;
@@ -773,11 +896,13 @@ function renderHaul({ finds, level, special }, isFirst, news) {
   else if (promoted) $('haul-text').textContent = `Worth ${worth}. You are now ${rank.name}!`;
   else $('haul-text').textContent = `Worth ${worth}.${rank.next ? ` ${rank.missing} more to become ${rank.next}.` : ''}`;
   $('haul-text').classList.toggle('promoted', promoted);
+  $('haul-text').dataset.worth = worth;
+  $('haul-bar').dataset.shares = `${promoted ? 0 : rankOf(before.worth).share} ${rank.share}`;
   $('haul-bar').style.setProperty('--share', rank.share);
   for (const set of SETS) {
     const [had, has] = [foundIn(set, before.counts), foundIn(set, after.counts)];
-    if (had < 6 && has === 6) news.push(`Set complete: ${set.name}. The story’s last page is in your hoard.`);
-    else if (had < 3 && has >= 3) news.push(`A page of a story: ${set.name}. Read it in your hoard.`);
+    if (had < 6 && has === 6) news.push({ text: `Set complete: ${set.name}`, label: 'Read the end', act: () => showStory(set, has) });
+    else if (had < 3 && has >= 3) news.push({ text: `A page of a story: ${set.name}`, label: 'Read it', act: () => showStory(set, has) });
   }
   return promoted;
 }
@@ -855,13 +980,21 @@ function say(text) {
 
 function renderStatus() {
   if (!game) return;
-  const { size, regions } = game.level;
+  const { size, regions, code } = game.level;
   const found = new Map(cellsWith(CHEST).map((a) => [regions[a], a]));
-  const art = (a) => (!store.settings.performance && game.finds[a] && drawingOf(game.finds[a])) || sprite('chest0');
-  $('tracker').innerHTML = Array.from({ length: size }, (_, g) => {
-    const chest = found.has(g) ? art(found.get(g)) : '';
-    return `<i style="background-color:${board.colourOf(g)}" class="${found.has(g) ? 'found' : ''}">${chest}</i>`;
-  }).join('');
+  const plain = store.settings.performance;
+  const key = `${code} ${plain}`;
+  if ($('tracker').dataset.map !== key || !$('tracker').children.length) {
+    $('tracker').dataset.map = key;
+    $('tracker').innerHTML = Array.from({ length: size }, (_, g) => `<i style="background-color:${board.colourOf(g)}"></i>`).join('');
+  }
+  // Only a slot that changed is touched, so that the others keep still.
+  [...$('tracker').children].forEach((slot, g) => {
+    if (slot.classList.contains('found') === found.has(g)) return;
+    slot.classList.toggle('found', found.has(g));
+    const find = game.finds[found.get(g)];
+    slot.innerHTML = found.has(g) ? (!plain && find && drawingOf(find)) || sprite('chest0') : '';
+  });
   const coins = game.special === 'cursed' ? 1 : LIVES;
   $('lives').innerHTML = Array.from(
     { length: coins },
@@ -877,15 +1010,15 @@ function renderTools() {
 }
 
 function renderToolsFor(g) {
-  const live = g !== null && g === game;
-  const left = HINTS - (g?.hintsUsed ?? 0);
+  const live = g !== null && g === game && clockStart !== null;
+  const left = Math.max(0, HINTS - (g?.hintsUsed ?? 0));
   $('undo').disabled = !live || !g.history.some((h) => undoable(h).length);
   $('clear').disabled = !live || !g.cells.includes(MARK);
-  $('hint').disabled = !live || (left <= 0 && !g.pendingHint);
+  $('hint').disabled = !live;
   $('hint').querySelector('span').textContent = live && g.pendingHint ? 'Do it' : 'Hint';
   $('hint').classList.toggle('active', Boolean(live && g.pendingHint));
-  $('hint-count').textContent = left;
-  $('pause').disabled = !live;
+  $('hint-count').textContent = left || '+';
+  $('pause').disabled = g === null || g !== game;
   $('spade').hidden = !store.settings.digButton;
   $('spade').disabled = !live;
   $('spade').setAttribute('aria-pressed', digging);
@@ -905,6 +1038,7 @@ function afterMove() {
 function save() {
   if (!game) return;
   syncClock();
+  store.setOpenMap(game.level.code);
   store.putSave({ ...game, history: game.history.filter((h) => h.length).slice(-60) });
 }
 
@@ -929,6 +1063,7 @@ function renderClock() {
 function startClock() {
   if (!game || clockStart !== null) return;
   clockStart = performance.now();
+  renderTools();
   clockTimer = setInterval(renderClock, store.settings.performance ? 100 : 250);
   renderClock();
 }
@@ -937,6 +1072,7 @@ function stopClock() {
   renderClock();
   clockStart = null;
   clearInterval(clockTimer);
+  renderTools();
 }
 
 /** Hides the board. text null uncovers it again. */
@@ -1008,8 +1144,24 @@ function renderRuleDemo() {
     .join('');
 }
 
-for (const tab of document.querySelectorAll('[data-tab]')) tab.onclick = () => showTab(tab.dataset.tab);
+const tabs = [...document.querySelectorAll('[data-tab]')];
+tabs.forEach((tab, i) => {
+  tab.onclick = () => showTab(tab.dataset.tab);
+  tab.onkeydown = ({ key }) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[key];
+    if (!step) return;
+    const next = tabs[(i + step + tabs.length) % tabs.length];
+    next.focus();
+    showTab(next.dataset.tab);
+  };
+});
 $('sail').onclick = sail;
+$('lesson').onclick = () => {
+  waiting = false;
+  $('rules').close();
+  $('settings').close();
+  openGame(FIRST_MAP);
+};
 $('star-total').onclick = () => showTab('log');
 $('open-custom').onclick = () => {
   $('custom').showModal();
@@ -1085,9 +1237,7 @@ function renderLooks() {
       swatch.onclick = () => {
         $('look-name').textContent = open ? look.name : voyage.done >= look.island * PER_ISLAND ? `Finish ${ISLANDS[look.island].name} for this one.` : 'Waits on an uncharted island.';
         if (!open) return;
-        store.settings.look = look.id;
-        store.saveSettings();
-        applySettings();
+        wearLook(look.id);
         for (const s of $('looks').children) s.setAttribute('aria-pressed', s === swatch);
       };
       return swatch;
@@ -1101,7 +1251,7 @@ function applySettings() {
   if (!store.settings.digButton) digging = false;
   document.documentElement.toggleAttribute('data-performance', store.settings.performance);
   if (!game) return;
-  board.show(game.level, { letters: store.settings.letters });
+  board.show(game.level, { letters: store.settings.letters, flat: store.settings.performance });
   game.cells.forEach((state, a) => state !== EMPTY && board.paint(a, state));
   if (game.pendingHint) showHint();
   renderStatus();
@@ -1124,6 +1274,7 @@ function tearEdges() {
 let knocks = 0;
 $('ship').onclick = () => {
   const hero = $('sea-chart');
+  if (store.getVoyage().done >= TOTAL_MAPS && !hero.classList.contains('kraken')) return playFinale();
   if (hero.classList.contains('kraken') || ++knocks < 5) return;
   knocks = 0;
   hero.classList.add('kraken');
@@ -1159,4 +1310,7 @@ addEventListener('hashchange', () => location.hash.includes('level=') && showTab
 addEventListener('gesturestart', (e) => e.preventDefault());
 setStarter((options) => openGame(options.title === FIRST_MAP.title ? FIRST_MAP : options));
 renderRuleDemo();
+const left = location.hash.includes('level=') ? null : store.findSave(store.getOpenMap());
 showHome();
+// Closed or reloaded in the middle of a map: back to it, paused.
+if (left) openGame({ ...left.level, mode: left.mode, title: left.title, meta: left.meta, stage: left.stage }).then(pause);

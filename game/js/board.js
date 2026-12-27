@@ -41,7 +41,11 @@ const SEEN = PALETTE.map(([, hex]) => {
 const colourGap = (a, b) => Math.min(...EYES.map((_, e) => Math.hypot(...SEEN[a][e].map((v, i) => v - SEEN[b][e][i]))));
 
 /** Swaps colours until neighbouring regions look as different as possible. */
+const DARK = { 'dark blue': 0.6, brown: 1, magenta: 0.4, black: 1, olive: 0.5 };
+
 function assignColours(size, regions) {
+  const fields = new Array(size).fill(0);
+  for (const g of regions) fields[g]++;
   const borders = new Set();
   regions.forEach((g, a) => {
     if (a % size < size - 1 && regions[a + 1] !== g) borders.add([g, regions[a + 1]].sort((x, y) => x - y).join());
@@ -49,7 +53,9 @@ function assignColours(size, regions) {
   });
   const pairs = [...borders].map((b) => b.split(',').map(Number));
   const colour = Array.from({ length: size }, (_, i) => i);
-  const clash = () => pairs.reduce((sum, [a, b]) => sum + 1e6 / colourGap(colour[a], colour[b]) ** 2, 0);
+  const clash = () => pairs.reduce((sum, [a, b]) => sum + 1e6 / colourGap(colour[a], colour[b]) ** 2, 0)
+    // Dark colours go to small regions, so that no map looks gloomy.
+    + colour.reduce((sum, k, g) => sum + (DARK[PALETTE[k][0]] ?? 0) * fields[g] * (900 / regions.length), 0);
   let now = clash();
   for (let improved = true; improved; ) {
     improved = false;
@@ -79,15 +85,18 @@ export function createBoard(root, handlers) {
   let regions = [];
   let colours = [];
   let cells = [];
+  let flat = false;
+  let letters = false;
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
 
   function redraw() {
-    if (cells.length) paintChart(canvas, size, regions, colourOf);
+    if (cells.length) paintChart(canvas, size, regions, colourOf, flat ? null : (g) => colours[g]);
   }
 
   function show(level, options) {
     ({ size, regions } = level);
+    ({ letters, flat = false } = options);
     colours = assignColours(size, regions);
     root.style.setProperty('--n', size);
     root.classList.remove('won');
@@ -97,6 +106,7 @@ export function createBoard(root, handlers) {
       cell.className = 'cell';
       cell.setAttribute('role', 'gridcell');
       cell.tabIndex = a === 0 ? 0 : -1;
+      if (DARK[PALETTE[colours[g]][0]]) cell.classList.add('dark');
       cell.dataset.letter = String.fromCharCode(65 + colours[g]);
       return cell;
     });
@@ -120,7 +130,7 @@ export function createBoard(root, handlers) {
     cell.setAttribute('aria-label', `Row ${row}, column ${(a % size) + 1}, ${colourName(regions[a])}, ${STATE_NAME[state]}`);
   }
 
-  const colourName = (g) => `the ${PALETTE[colours[g]][0]} region`;
+  const colourName = (g) => `the ${PALETTE[colours[g]][0]} region${letters ? ` (${String.fromCharCode(65 + colours[g])})` : ''}`;
   const colourOf = (g) => PALETTE[colours[g]][1];
 
   function highlight(area = [], focus = []) {
@@ -258,5 +268,7 @@ export function createBoard(root, handlers) {
     width = root.clientWidth;
   }).observe(root);
 
-  return { show, paint, highlight, shake, unearth, celebrate, colourName, colourOf };
+  const boxOf = (a) => cells[a].getBoundingClientRect();
+
+  return { boxOf, show, paint, highlight, shake, unearth, celebrate, colourName, colourOf };
 }

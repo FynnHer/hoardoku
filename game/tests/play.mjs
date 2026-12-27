@@ -99,7 +99,8 @@ assert(advice.length > 20, 'hint explains itself');
 const framed = page.locator('.cell.focus');
 const paidFor = await framed.count();
 await page.reload();
-await page.locator('#continue').tap();
+await page.waitForSelector('.cell');
+await page.locator('#resume').tap(); // a reload comes back to the map, paused
 await ready();
 assert.equal(await framed.count(), paidFor, 'a hint survives a reload');
 assert.equal(await page.locator('#message').textContent(), advice);
@@ -113,7 +114,8 @@ for (const a of treasures.slice(0, 4)) {
 await shot('5-playing');
 
 await page.reload();
-await page.locator('#continue').tap();
+await page.waitForSelector('.cell');
+await page.locator('#resume').tap(); // a reload comes back to the map, paused
 await ready();
 for (const a of treasures.slice(0, 4)) assert.equal(await state(a), '2', 'progress survives a reload');
 await page.locator('#pause').tap();

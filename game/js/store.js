@@ -31,6 +31,21 @@ export const setChoice = (choice) => write('choice', choice);
 export const seenRules = () => read('seenRules', false);
 export const markRulesSeen = () => write('seenRules', true);
 
+/** True the first time it is asked about something. */
+export function once(what) {
+  const told = read('told', []);
+  if (told.includes(what)) return false;
+  write('told', [...told, what]);
+  return true;
+}
+
+/* The map on screen, to come back to after a reload within the hour. */
+export const setOpenMap = (code) => write('open', code && { code, at: Date.now() });
+export function getOpenMap() {
+  const open = read('open', null);
+  return open && Date.now() - open.at < 3_600_000 ? open.code : null;
+}
+
 /* Unfinished games, newest first. Dailies and challenges outlive random maps. */
 const MAX_RANDOM_SAVES = 6;
 const MAX_LINKED_SAVES = 20;

@@ -162,7 +162,7 @@
   <ul id="haul" class="haul"></ul>
   <span class="meter" id="haul-bar"></span>
   <p id="haul-text"></p>
-  <p id="win-news" class="news"></p>
+  <div id="win-news" class="news"></div>
   <div data-slot="win"></div>
   <button id="win-next" class="primary">Next map</button>
   <button id="win-harder" class="plain"></button>
@@ -194,6 +194,7 @@
   </dl>
   <p><b>You never have to guess.</b></p>
   <form method="dialog"><button class="primary">Got it</button></form>
+  <button id="lesson" class="plain">Play the lesson map</button>
 </dialog>
 
 <dialog id="settings" class="sheet" aria-labelledby="settings-title">
@@ -229,6 +230,17 @@
   <ul id="find-variants" class="variants"></ul>
   <form method="dialog"><button class="primary">Close</button></form>
 </dialog>
+
+<dialog id="finale" class="sheet" aria-labelledby="finale-title">
+  <div id="finale-art" class="sheet-art big"></div>
+  <h2 id="finale-title">Under the eighth cross</h2>
+  <p>There was no gold here. There was a ledger, dry in its oilskin, with every name of the crew and one word beside each: home.</p>
+  <p>Isa Vane had not lost them. She had drawn a chart so frightening that nobody would ever come looking.</p>
+  <p>Nobody but you. She left a line for that, too: “You dig well. The sea is yours now.”</p>
+  <p id="finale-count" class="promoted"></p>
+  <form method="dialog"><button class="primary">To the open sea</button></form>
+</dialog>
+<div id="flyers" class="flyers" popover="manual" aria-hidden="true"></div>
 
 <dialog id="secret" class="sheet" aria-labelledby="secret-title">
   <div id="secret-art" class="sheet-art"></div>
