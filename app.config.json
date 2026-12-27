@@ -1,0 +1,8 @@
+{
+  "name": "Hoardoku",
+  "shortName": "Hoardoku",
+  "description": "Find the hidden treasure: one in every row, column and colour. New levels every time.",
+  "backgroundColor": "#0b2a3c",
+  "themeColor": "#0b2a3c",
+  "language": "en"
+}

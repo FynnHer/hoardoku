@@ -1,0 +1,39 @@
+# Hoardoku: installable app and publishing
+
+`build.mjs` joins the game with everything a phone needs to install it: manifest, icons, full-screen tags, offline support, updates and install help. The game's own files are never changed. Node 20 or newer is enough, with no packages to install.
+
+    node build.mjs --game ../pirate-game --out /tmp/pirate-dist
+
+| Path | What it is |
+| --- | --- |
+| `app.config.json` | App name, home screen name and colours |
+| `src/icon.svg`, `icons/` | Original icon and the sizes made from it |
+| `src/pwa.js`, `src/pwa.css` | Install button and steps, update message |
+| `src/sw.js` | Offline service worker |
+| `placeholder/` | Test page, used only when there is no game yet |
+| `test/pwa.test.mjs` | Installability, offline and update checks |
+| `.github/workflows/pages.yml` | Publishes on every push to `main` |
+
+## What the game needs
+
+- `index.html` at the top of its folder, with relative paths and nothing loaded from other websites.
+- An install button anywhere: `<button data-pwa-install>Install app</button>`. It hides itself once the app is installed.
+- `env(safe-area-inset-*)` padding on the edges of the screen.
+- Level links on the game's own page, as `?query` or `#hash`.
+
+The build warns about anything here that is missing.
+
+## Publishing
+
+1. Put this folder's contents at the top of the repository and the game in `game/`.
+2. In the repository, open Settings, Pages, and set Source to **GitHub Actions**. On a free GitHub plan the repository must be public.
+3. Push to `main`. The site appears at `https://<user>.github.io/<repository>/`.
+
+## Updates
+
+Players get a "new version is ready" message and choose when to reload. Closing the game completely also applies it. A download that fails or mixes two versions is dropped, and the old version keeps working.
+
+## Good to know
+
+- On iPhone, a link opened from a chat goes to Safari, not to the installed app. The two keep separate saved times.
+- The status bar stays visible (`"display": "standalone"` in `build.mjs`). `"fullscreen"` would hide it on Android.
