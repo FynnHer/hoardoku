@@ -1,0 +1,58 @@
+/** Saves everything the game keeps to a file, and reads such a file back after checking it. */
+
+const isKey = (key) => /^hoardoku[.:][\w.:-]{1,40}$/.test(key);
+const MARK = 'Hoardoku progress';
+
+const isCount = (n) => Number.isFinite(n) && n >= 0;
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const allCounts = (v) => Object.values(v).every(isCount);
+
+/* What the game trusts most must have the right shape. */
+const SHAPES = {
+  'hoardoku.wins': isCount,
+  'hoardoku.bests': (v) => isObject(v) && allCounts(v),
+  'hoardoku.voyage': (v) => isObject(v) && isCount(v.done) && isObject(v.stars) && allCounts(v.stars),
+  'hoardoku.sea': (v) => isObject(v) && isCount(v.sailed) && Array.isArray(v.stars) && allCounts(v.stars),
+  'hoardoku.flawless': (v) => isObject(v) && allCounts(v),
+  'hoardoku.hoard': (v) => isObject(v) && isCount(v.worth) && isObject(v.counts)
+    && Object.values(v.counts).every((c) => isCount(c) || (Array.isArray(c) && c.every((n) => n === null || isCount(n)))),
+  'hoardoku.settings': isObject,
+  'hoardoku.audio': isObject,
+  'hoardoku.won': Array.isArray,
+  'hoardoku.told': Array.isArray,
+  'hoardoku:daily:v1': isObject,
+};
+/* Unfinished maps stay behind: they are large, and drawn anew in a second. */
+const LEFT_OUT = ['hoardoku.saves', 'hoardoku.open'];
+
+export function makeBackup(storage) {
+  const data = {};
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (isKey(key) && !LEFT_OUT.includes(key)) data[key] = storage.getItem(key);
+  }
+  return JSON.stringify({ what: MARK, version: 1, data });
+}
+
+/** Returns what to store as { key: text }, or null if this is not a sound copy. */
+export function readBackup(text) {
+  try {
+    const file = JSON.parse(text);
+    if (file.what !== MARK || file.version !== 1 || !isObject(file.data)) return null;
+    const good = {};
+    for (const [key, shape] of Object.entries(SHAPES)) {
+      if (!(key in file.data)) continue;
+      if (typeof file.data[key] !== 'string' || !shape(JSON.parse(file.data[key]))) return null;
+      good[key] = file.data[key];
+    }
+    return Object.keys(good).length ? good : null;
+  } catch {
+    return null;
+  }
+}
+
+export function restoreBackup(good, storage) {
+  for (const key of LEFT_OUT) storage.removeItem(key);
+  for (const [key, value] of Object.entries(good)) storage.setItem(key, value);
+  storage.setItem('hoardoku.seenRules', 'true');
+}

@@ -22,7 +22,7 @@ function write(key, value) {
   }
 }
 
-export const settings = { letters: false, performance: false, digButton: false, look: 'cabin', ...read('settings', {}) };
+export const settings = { letters: false, performance: false, digButton: false, autoCross: false, look: 'cabin', ...read('settings', {}) };
 export const saveSettings = () => write('settings', settings);
 
 export const getChoice = () => read('choice', { size: 8, difficulty: 'easy' });

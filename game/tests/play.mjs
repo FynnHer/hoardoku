@@ -148,6 +148,35 @@ await ready();
 assert.equal(await page.locator('#lives .lost').count(), 0, 'retry starts with all coins');
 await page.locator('#leave').tap();
 
+// A hint left open must not darken the next map.
+await start({ size: 6, difficulty: 'easy', seed: 'HINT1' });
+await ready();
+await page.locator('#hint').tap();
+assert.equal(await page.locator('#board.hinting').count(), 1);
+await page.locator('#leave').tap();
+await start({ size: 6, difficulty: 'easy', seed: 'HINT2' });
+await ready();
+assert.equal(await page.locator('#board.hinting').count(), 0, 'a new map is not darkened by an old hint');
+
+// Automatic crosses: one dig crosses out everything it rules out, one undo takes that back.
+await page.evaluate(async () => { (await import('./js/store.js')).settings.autoCross = true; });
+const auto = generateLevel({ size: 6, difficulty: 'easy', seed: 'HINT2' });
+await dig(auto.solution[0]);
+assert((await page.locator('.cell[data-state="1"]').count()) >= 10, 'automatic crosses');
+await page.locator('#undo').tap();
+assert.equal(await page.locator('.cell[data-state="1"]').count(), 0);
+await page.evaluate(async () => { (await import('./js/store.js')).settings.autoCross = false; });
+await page.locator('#leave').tap();
+
+// A copy of the progress comes back complete, and a broken one is refused.
+const copied = await page.evaluate(async () => {
+  const { makeBackup, readBackup } = await import('./js/backup.js');
+  const text = makeBackup(localStorage);
+  const bad = JSON.stringify({ what: 'Hoardoku progress', version: 1, data: { 'hoardoku.sea': '{"sailed":1,"stars":["<img>"]}' } });
+  return { good: readBackup(text)?.['hoardoku.hoard'] === localStorage.getItem('hoardoku.hoard'), bad: readBackup(bad), none: readBackup('hello') };
+});
+assert.deepEqual(copied, { good: true, bad: null, none: null });
+
 // Biggest maps still fit, and the browser agrees with Node about a level.
 for (const [size, difficulty] of [[12, 'hard'], [14, 'expert']]) {
   const big = { size, difficulty, seed: 'BIG2' };

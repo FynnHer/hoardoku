@@ -51,7 +51,7 @@ function compassRose(x, y, r) {
 const SERPENT = '<g fill="#d9bd85"><path d="M-30 6c1-13 13-13 14 0zM-12 6c1-17 16-17 17 0zM9 6c1-14 13-14 14 0z"/><path d="M27 6c-2-12 0-22 8-22 6 0 10 4 9 8l-9 1c-3 2-2 7-1 13z"/><path d="M-33 6c-3-5-7-6-10-5 3 1 4 3 5 5z"/></g><path d="M38-12h.1" stroke-width="2.400" stroke-linecap="round"/><path d="M-48 7c4-2 6 2 10 0s6 2 10 0 6 2 10 0 6 2 10 0 6 2 10 0 6 2 10 0 6 2 10 0 6 2 10 0" fill="none"/>';
 
 /** voyage: { done, stars }. Returns the markup and where the islands are, for the buttons on top. */
-export function drawSeaChart(width, height, voyage, chosen) {
+export function drawSeaChart(width, height, voyage, chosen, routes = 0) {
   const edge = 13;
   const w = width - 2 * edge;
   const h = height - 2 * edge;
@@ -101,6 +101,12 @@ export function drawSeaChart(width, height, voyage, chosen) {
     ${compassRose(rose.x, rose.y, rose.r)}${voyage.done >= ISLANDS.length * PER_ISLAND ? `<text x="${f(rose.x)}" y="${f(rose.y + rose.r + 17 * unit)}" text-anchor="middle" font-size="${f(Math.max(12.5, 15.5 * unit))}" class="name">Open sea</text>` : ''}${legs.join('')}
     ${islands.join('')}
     <g class="serpent" style="transform-origin:${f(edge + w * 0.35)}px ${f(edge + h * 0.385)}px"><g transform="translate(${f(edge + w * 0.35)} ${f(edge + h * 0.385)}) scale(${f(unit * 0.86)})" stroke="${INK}" stroke-width="1.200" stroke-linejoin="round" fill="none">${SERPENT}</g></g></g>
+    ${Array.from({ length: Math.min(8, routes) }, (_, i) => {
+      // One wax seal around the compass for every route sailed
+      const turn = ((i - 3.5) / 8) * Math.PI * 1.25 - Math.PI / 2;
+      const [x, y] = [rose.x + Math.cos(turn) * rose.r * 1.75, rose.y + Math.sin(turn) * rose.r * 1.75];
+      return `<g transform="translate(${f(x)} ${f(y)}) scale(${f(unit)})"><circle r="6.5" fill="${RED}" stroke="#6d0f1a"/><path d="M0-3.6l1 2.3 2.6.3-1.9 1.7.5 2.5L0 1.9l-2.200 1.3.5-2.5-1.9-1.7 2.6-.3z" fill="#f3c9a0"/></g>`;
+    }).join('')}
     <g class="gulls" fill="none" stroke="${INK}" stroke-width="1.3" stroke-linecap="round"><path d="M0 0q4-5 8 0q4-5 8 0M22 9q3-4 6 0q3-4 6 0M9 17q3-4 6 0q3-4 6 0"/></g>
     <rect x="${edge}" y="${edge}" width="${f(w)}" height="${f(h)}" fill="none" stroke="${INK}" stroke-width="1"/>
     <rect x="${edge - 7}" y="${edge - 7}" width="${f(w + 14)}" height="${f(h + 14)}" fill="none" stroke="${INK}" stroke-width="1.400"/>

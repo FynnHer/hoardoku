@@ -1,6 +1,7 @@
 // The Daily and Challenge parts of the interface: fills the "home" and "win" slots.
 import { dateKey, dailySpec, dailyDateOf, createDailyLog } from './daily.js';
 import { challengeUrl, readChallenge, readPastedChallenge, formatTime, describeRun, compareRuns, resultText, ordinal, shareLink, copyLink } from './challenge.js';
+import { drawCard } from './card.js';
 import { startLevel, onWin, onEvent } from './hooks.js';
 import { formatLevelCode, randomSeed } from './generator.js';
 import { findSave, getWins } from './store.js';
@@ -80,11 +81,20 @@ function openSheet(title, ...content) {
   return sheet;
 }
 
-function shareButtons(spec, run) {
+/** Big buttons for dailies and challenges, a small one for any other map. */
+function shareButtons(spec, run, small = false) {
   const url = challengeUrl(location.href, spec, run);
   const daily = dailyDateOf(spec);
   const name = daily ? `Hoardoku, ${niceDate(daily)}` : 'Hoardoku';
   const text = resultText(`${name} (${describe(spec)})`, run, daily ? log.streak(dateKey()) : 0);
+  let file = null; // drawn ahead, because sharing must follow the tap at once
+  drawCard({
+    title: daily ? 'Treasure of the day' : 'Hoard found',
+    subtitle: `${daily ? `${niceDate(daily)}, ` : ''}${describe(spec)}`,
+    time: formatTime(run.ms),
+    lost: Math.min(run.mistakes, 3),
+    note: 'Can you beat me?',
+  }).then((picture) => { file = picture; }, () => {});
   const copy = el('button', { type: 'button', className: 'social-button social-quiet', textContent: 'Copy link' });
   copy.onclick = async () => show(await copyLink(url));
   // The button itself reports success, so the layout never grows.
@@ -99,10 +109,10 @@ function shareButtons(spec, run) {
       byHand.select();
     }
   };
-  return el('div', { className: 'social-share' },
+  return el('div', { className: `social-share${small ? ' social-small' : ''}` },
     el('div', { className: 'social-row' },
       el('button', { type: 'button', className: 'social-button', textContent: 'Challenge a friend',
-        onclick: async () => show(await shareLink({ title: 'Hoardoku', text, url })) }),
+        onclick: async () => show(await shareLink({ title: 'Hoardoku', text, url, file })) }),
       copy));
 }
 
@@ -136,35 +146,50 @@ function dayButton(key, today, text) {
   day.setAttribute('aria-pressed', key === (pickedDay ?? today));
   if (key === today) day.classList.add('today');
   day.onclick = () => {
+    monthSheet?.closest('dialog').close();
     pickedDay = key === today ? null : key;
     renderHome();
   };
   return day;
 }
 
-function calendar(today) {
+const weekday = (date) => date.toLocaleDateString('en-GB', { weekday: 'narrow' });
+
+function weekRow(today) {
+  return el('div', { className: 'social-week' }, ...log.week(today).map(({ key }) => {
+    const [y, m, d] = key.split('-').map(Number);
+    return dayButton(key, today, weekday(new Date(y, m - 1, d)));
+  }));
+}
+
+function monthView(today) {
   const [thisYear, thisMonth] = today.split('-').map(Number);
   const at = new Date(thisYear, thisMonth - 1 - monthsBack, 1);
   const [y, m] = [at.getFullYear(), at.getMonth() + 1];
-  const letter = (date) => date.toLocaleDateString('en-GB', { weekday: 'narrow' });
-  const week = el('div', { className: 'social-week' }, ...log.week(today).map(({ key }) => {
-    const [ky, km, kd] = key.split('-').map(Number);
-    return dayButton(key, today, letter(new Date(ky, km - 1, kd)));
-  }));
-  const first = (new Date(y, m - 1, 1).getDay() + 6) % 7; // weeks start on Monday
-  const length = new Date(y, m, 0).getDate();
+  const first = (at.getDay() + 6) % 7; // weeks start on Monday
   const month = el('div', { className: 'social-month' },
-    ...Array.from({ length: 7 }, (_, i) => el('b', { textContent: letter(new Date(2024, 0, 1 + i)) })),
-    ...Array.from({ length }, (_, i) => dayButton(dateKey(new Date(y, m - 1, i + 1)), today, String(i + 1))));
+    ...Array.from({ length: 7 }, (_, i) => el('b', { textContent: weekday(new Date(2024, 0, 1 + i)) })),
+    ...Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => dayButton(dateKey(new Date(y, m - 1, i + 1)), today, String(i + 1))));
   month.children[7].style.gridColumnStart = first + 1;
   const turn = (by, sign, label) => {
     const button = el('button', { type: 'button', textContent: sign, disabled: monthsBack + by < 0 || monthsBack + by > 11, onclick: () => { monthsBack += by; renderHome(); } });
     button.setAttribute('aria-label', label);
     return button;
   };
-  const head = el('div', { className: 'social-month-head' }, turn(1, '‹', 'Earlier month'),
-    el('b', { textContent: at.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) }), turn(-1, '›', 'Later month'));
-  return [week, head, month];
+  return [
+    el('div', { className: 'social-month-head' }, turn(1, '‹', 'Earlier month'),
+      el('b', { textContent: at.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) }), turn(-1, '›', 'Later month')),
+    month,
+  ];
+}
+
+/* Short screens show the month in a sheet. */
+let monthSheet = null;
+function openMonth() {
+  const box = el('div', { className: 'social-sheet' }, ...monthView(dateKey()));
+  const sheet = openSheet('Every daily', box);
+  monthSheet = box;
+  sheet.addEventListener('close', () => { monthSheet = null; });
 }
 
 function dailyCard() {
@@ -184,7 +209,8 @@ function dailyCard() {
     el('h2', { textContent: pickedDay ? 'An earlier treasure' : 'Treasure of the day' }),
     el('p', { textContent: `${niceDate(key)}: ${describe(spec)}. The same map for everyone.` }),
     done ? el('p', { className: 'social-time', textContent: `${done.tries > 1 ? 'Found' : 'Your time'}: ${describeRun(done)}` }) : null,
-    ...calendar(today),
+    weekRow(today),
+    ...monthView(today),
     streak ? el('p', { textContent: `Streak: ${days(streak)}. Best: ${days(log.bestStreak())}.` }) : null,
     done ? null : coinsLine(spec),
     note ? el('p', { textContent: note }) : null,
@@ -222,8 +248,11 @@ function renderHome() {
   shownDay = dateKey();
   slot('home')?.replaceChildren(
     challengeCard() ?? dailyCard(),
-    el('button', { type: 'button', className: 'quiet', textContent: 'Got a challenge link?', onclick: openPasteSheet }),
+    el('div', { className: 'pair' },
+      el('button', { type: 'button', className: 'quiet social-more', textContent: 'Whole month', onclick: openMonth }),
+      el('button', { type: 'button', className: 'quiet', textContent: 'Got a challenge link?', onclick: openPasteSheet })),
   );
+  monthSheet?.replaceChildren(...monthView(shownDay));
 }
 
 function renderWin({ size, difficulty, seed, meta, timeMs, attempt, mistakes, hintsUsed }) {
@@ -243,7 +272,7 @@ function renderWin({ size, difficulty, seed, meta, timeMs, attempt, mistakes, hi
     if (streak) lines.push(`Daily streak: ${days(streak)}.`);
   }
   if (challenge?.spec && challenge.spec.seed === seed) dropChallenge();
-  slot('win')?.replaceChildren(el('p', { textContent: lines.join(' ') }), shareButtons(spec, shared));
+  slot('win')?.replaceChildren(el('p', { textContent: lines.join(' ') }), shareButtons(spec, shared, !daily && !meta?.target));
   renderHome();
 }
 

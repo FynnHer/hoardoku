@@ -128,7 +128,7 @@ th:first-child { text-align: left; }
 @keyframes fall { to { transform: translateY(900px) rotate(320deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
   .coins { display: none; }
 }
 
@@ -331,7 +331,6 @@ input { -webkit-user-select: text; user-select: text; }
   .sheet { padding: 18px 20px 14px; gap: 8px; }
   .sheet h2 { font-size: 32px; }
   #win .big-time { font-size: 38px; }
-  #win .plain { min-height: 34px; }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
@@ -431,7 +430,7 @@ input { -webkit-user-select: text; user-select: text; }
 .win-stars li:nth-child(2) svg { width: 50px; height: 50px; margin-top: -8px; }
 .win-stars .won { opacity: 1; }
 .win-stars .won svg { fill: #f2b134; stroke: #8a5208; filter: drop-shadow(0 2px 2px rgb(43 23 13 / .4)); }
-#win[open] .win-stars .won svg { animation: star-in .5s calc(.35s + var(--i) * .22s) cubic-bezier(.2, 1.7, .4, 1) backwards; }
+#win[open] .win-stars .won svg { animation: star-in .5s calc(var(--landed, .2s) + .15s + var(--i) * .22s) cubic-bezier(.2, 1.7, .4, 1) backwards; }
 .news { display: grid; gap: 5px; line-height: 1.15; }
 .news:empty { display: none; }
 .news button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 4px 12px; border-radius: 7px; background: linear-gradient(#fbe9b8, #edc974); box-shadow: inset 0 0 0 1.5px #a8670c, 0 2px 3px rgb(43 23 13 / .3); text-align: left; font-weight: 700; }
@@ -470,10 +469,8 @@ input { -webkit-user-select: text; user-select: text; }
 .moves dt { font-weight: 800; }
 .moves dd { margin: 0; }
 #rules h2 { outline: none; }
-.table-looks b { font-weight: 700; margin-right: 8px; }
-.table-looks small { font-size: 16px; }
-.looks { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; margin-top: 6px; }
-.looks button { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; border-radius: 50%; background: linear-gradient(var(--wood-light), var(--wood-dark)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 1px 3px rgb(0 0 0 / .5); }
+.looks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; justify-items: center; }
+.looks button { display: grid; place-items: center; width: 74px; max-width: 100%; aspect-ratio: 1; min-width: 0; border-radius: 50%; background: linear-gradient(var(--wood-light), var(--wood-dark)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 1px 3px rgb(0 0 0 / .5); }
 .looks [data-look='cabin'] { --wood-light: #6e4426; --wood-dark: #422615; }
 .looks [aria-pressed='true'] { box-shadow: 0 0 0 2px #e9cf98, 0 0 0 5px var(--blood); }
 .looks svg { width: 45%; height: 45%; fill: #fff; color: #fff; opacity: .75; }
@@ -547,7 +544,10 @@ input { -webkit-user-select: text; user-select: text; }
   .sheet .haul:not(:has(li:nth-child(9))) { flex-wrap: wrap; gap: 4px 12px; padding: 0 10px; }
   .sheet .haul:not(:has(li:nth-child(9))) li { flex: 0 0 52px; }
 }
-@media (max-width: 359px) { .tracker:has(:nth-child(13)) { visibility: hidden; } }
+@media (max-width: 359px) {
+  .tracker:has(> :nth-child(13)) > i { display: none; }
+  .tracker:has(> :nth-child(13))::before { content: attr(data-count) ' found'; font-weight: 800; color: #ffe0a0; }
+}
 
 /* Held sideways, the chart gets the left half */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -619,9 +619,9 @@ input { -webkit-user-select: text; user-select: text; }
 
 /* The message never moves the map, and the tools sit where the thumb is */
 #game .message.long { font-size: 15.5px; line-height: 1.25; }
+@media (orientation: portrait) { #game .tools { margin-top: auto; margin-bottom: 2px; } }
 @media (orientation: portrait) and (min-height: 720px) {
   #game > .message { flex: 0 1 104px; min-height: 78px; }
-  #game .tools { margin-top: auto; margin-bottom: 6px; }
   #game > .board-wrap { margin-top: 26px; }
   #game .rule-strip { margin-top: auto; }
 }
@@ -631,6 +631,31 @@ input { -webkit-user-select: text; user-select: text; }
   .win-side { display: grid; gap: 7px; }
   .badge { bottom: auto; top: -12px; }
 }
+
+button.switch { width: 100%; min-height: 46px; text-align: left; }
+button.switch i { font: 700 30px/1 var(--display); padding-right: 16px; }
+#settings .pair .plain { flex: 1; }
+.file { position: relative; display: grid; place-items: center; min-height: 48px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--paper-ink); font-weight: 800; }
+.file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.file:focus-within { outline: 3px solid var(--blood); outline-offset: 2px; }
+.set-name { position: relative; }
+.set-name::after { content: ''; position: absolute; inset: -8px 0; }
+#win .plain { min-height: 44px; }
+
+/* Special maps arrive and end in their own way */
+.board-wrap::after { content: ''; position: absolute; inset: -13px; z-index: 4; opacity: 0; pointer-events: none; }
+.arrive[data-special='golden'] .board-wrap::after, .lifted[data-special='golden'] .board-wrap::after { background: linear-gradient(110deg, transparent 35%, rgb(255 226 130 / .85) 50%, transparent 65%) 0 0 / 300% 100%; animation: sweep 1.3s ease-out; }
+.arrive[data-special='giant'] .board-wrap { animation: unfold .8s cubic-bezier(.2, .9, .3, 1); }
+.arrive[data-special='cursed'] .board-wrap { animation: shiver .7s; }
+.arrive[data-special='cursed'] .board-wrap::after { background: radial-gradient(rgb(70 10 100 / .25), rgb(40 0 60 / .95)); animation: curse 1.6s ease-out; }
+.lifted[data-special='cursed'] .board-wrap::after { background: radial-gradient(rgb(255 240 190 / .95), rgb(170 90 220 / .5) 60%, transparent); animation: lift 1.3s ease-out; }
+#game { transition: --lamp 1s; }
+.lifted[data-special='cursed'] { --lamp: rgb(255 214 140 / .4); }
+@keyframes sweep { from { opacity: 1; background-position: 100% 0; } 80% { opacity: 1; } to { opacity: 0; background-position: 0 0; } }
+@keyframes unfold { from { transform: scale(.35, .9); opacity: 0; } }
+@keyframes shiver { 20%, 60% { transform: translateX(-4px) rotate(-.5deg); } 40%, 80% { transform: translateX(4px) rotate(.5deg); } }
+@keyframes curse { from { opacity: 1; } to { opacity: 0; } }
+@keyframes lift { from { opacity: 0; transform: scale(.4); } 30% { opacity: 1; } to { opacity: 0; transform: scale(1.5); } }
 
 /* Performance mode: nothing moves, nothing shimmers */
 [data-performance] body { background: #111; }

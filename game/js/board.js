@@ -99,7 +99,7 @@ export function createBoard(root, handlers) {
     ({ letters, flat = false } = options);
     colours = assignColours(size, regions);
     root.style.setProperty('--n', size);
-    root.classList.remove('won');
+    root.classList.remove('won', 'hinting');
     root.classList.toggle('letters', options.letters);
     cells = regions.map((g, a) => {
       const cell = document.createElement('div');

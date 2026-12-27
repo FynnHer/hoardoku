@@ -200,12 +200,13 @@
 
 <dialog id="settings" class="sheet" aria-labelledby="settings-title">
   <h2 id="settings-title">Settings</h2>
-  <div class="table-looks"><b>Table</b><small id="look-name"></small><div id="looks" class="looks"></div></div>
+  <button id="open-looks" class="switch"><span><b>Table</b><small></small></span><i aria-hidden="true">›</i></button>
   <label class="switch"><span><b>Letters on colours</b><small>Helps if some colours look alike.</small></span><input type="checkbox" data-setting="letters"></label>
   <div data-slot="settings"></div>
+  <label class="switch"><span><b>Automatic crosses</b><small>Crosses out what each treasure rules out.</small></span><input type="checkbox" data-setting="autoCross"></label>
   <label class="switch"><span><b>Dig button</b><small>Dig with one tap instead of a double tap.</small></span><input type="checkbox" data-setting="digButton"></label>
   <label class="switch"><span><b>Performance mode</b><small>For racing the clock: flat colours, no animations, no distractions.</small></span><input type="checkbox" data-setting="performance"></label>
-  <button id="settings-help" class="plain">How to play</button>
+  <div class="pair"><button id="settings-help" class="plain">How to play</button><button id="open-copy" class="plain">Back up progress</button></div>
   <form method="dialog"><button class="primary">Done</button></form>
 </dialog>
 
@@ -221,6 +222,24 @@
       <button id="start" class="primary">Play</button>
   </div>
   <form method="dialog"><button class="plain">Cancel</button></form>
+</dialog>
+
+<dialog id="table" class="sheet" aria-labelledby="table-title">
+  <h2 id="table-title">Your table</h2>
+  <p>Every island you finish brings a new one.</p>
+  <div id="looks" class="looks"></div>
+  <p id="look-name" class="promoted" aria-live="polite"></p>
+  <form method="dialog"><button class="primary">Done</button></form>
+</dialog>
+
+<dialog id="copy" class="sheet" aria-labelledby="copy-title">
+  <h2 id="copy-title">Back up progress</h2>
+  <p>Your voyage, hoard and times live only on this device. A copy keeps them safe, or takes them to a new phone.</p>
+  <button id="copy-save" class="primary">Save a copy</button>
+  <label class="file"><input id="copy-file" type="file" accept=".json,application/json">Open a copy</label>
+  <p id="copy-status" role="status"></p>
+  <button id="copy-restore" class="primary" hidden>Replace my progress</button>
+  <form method="dialog"><button class="plain">Close</button></form>
 </dialog>
 
 <dialog id="find" class="sheet" aria-labelledby="find-name">

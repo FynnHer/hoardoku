@@ -7,9 +7,10 @@ import {
   KINDS, RARITY, SECRET_KIND, SETS, drawTreasure, drawingOf, foundIn, keyOf, kindOf, liesOn, nameOf, plainName, rankOf, sprite, worthOf,
 } from './treasures.js';
 import {
-  ISLANDS, LOOKS, MAPS_PER_ROUTE, PER_ISLAND, TOTAL_MAPS, allStars, isUnlocked, mapOf, parMs, placeOf, routeName, starsFor, starsOn,
+  ISLANDS, LOOKS, MAPS_PER_ROUTE, PER_ISLAND, TOTAL_MAPS, allStars, isUnlocked, mapOf, parMs, placeOf, routeName, routeOf, starsFor, starsOn,
 } from './voyage.js';
 import { drawSeaChart } from './seachart.js';
+import { makeBackup, readBackup, restoreBackup } from './backup.js';
 import { describeRun } from './challenge.js';
 import * as store from './store.js';
 
@@ -175,7 +176,7 @@ function renderChart() {
   const { clientWidth, clientHeight } = root;
   if (!clientWidth || clientHeight < 60) return;
   const voyage = store.getVoyage();
-  const { svg, spots, serpent, legs, rose } = drawSeaChart(clientWidth, clientHeight, voyage, stage < TOTAL_MAPS ? chosen : -1);
+  const { svg, spots, serpent, legs, rose } = drawSeaChart(clientWidth, clientHeight, voyage, stage < TOTAL_MAPS ? chosen : -1, Math.floor(store.getSea().sailed / MAPS_PER_ROUTE));
   root.querySelector('.drawing').innerHTML = svg;
   root.querySelector('.spots').replaceChildren(
     ...spots.map(({ x, y, r }, i) => {
@@ -254,13 +255,13 @@ function renderVoyage() {
   const atSea = stage >= TOTAL_MAPS;
   const { sailed, stars: seaStars } = store.getSea();
   const route = Math.floor(sailed / MAPS_PER_ROUTE);
-  $('star-total').querySelector('span').textContent = allStars(voyage);
-  $('star-total').setAttribute('aria-label', `${allStars(voyage)} of ${TOTAL_MAPS * 3} stars`);
+  $('star-total').querySelector('span').textContent = starTotal();
+  $('star-total').setAttribute('aria-label', `${starTotal()} stars`);
   $('island-name').textContent = known ? island.name : 'Uncharted';
   $('island-text').textContent = known ? (voyage.done >= TOTAL_MAPS && chosen === ISLANDS.length - 1 ? 'The voyage is done. Tap the sea serpent to see the ending again.' : island.text) : `Finish ${ISLANDS[chosen - 1].name} and the chart will tell you more.`;
   if (atSea) {
     $('island-name').textContent = routeName(route);
-    $('island-text').textContent = `Ten maps of any kind, and the route is yours.${route ? ` ${route} ${route === 1 ? 'route' : 'routes'} sailed so far.` : ''}`;
+    $('island-text').textContent = `${routeOf(route).text} ${route ? `Routes sailed: ${route}.` : 'Ten maps, and the route is yours.'}`;
   }
   $('stops').classList.toggle('route', atSea);
   if (atSea) {
@@ -305,12 +306,16 @@ const savedStage = () => store.getSaves().find((s) => s.stage === stage);
 let sea = null;
 
 function planSea() {
+  const { mix, special } = routeOf(Math.floor(store.getSea().sailed / MAPS_PER_ROUTE));
   if (Math.random() < SPECIAL_SHARE) {
-    const special = pick(Object.keys(SPECIALS));
-    return { ...pick(SPECIALS[special].maps), special };
+    const kind = Math.random() < 0.6 ? special : pick(Object.keys(SPECIALS));
+    return { ...pick(SPECIALS[kind].maps), special: kind };
   }
-  return { size: pick([7, 8, 8, 9, 9, 10]), difficulty: pick(['easy', 'medium', 'medium', 'hard', 'hard', 'expert']) };
+  const [size, difficulty] = pick(mix);
+  return { size, difficulty };
 }
+
+const starTotal = () => allStars(store.getVoyage()) + store.getSea().stars.reduce((sum, n) => sum + n, 0);
 
 function sail() {
   if (newcomer) return openGame(FIRST_MAP);
@@ -389,7 +394,10 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
   cover(null);
   startClock();
   save();
-  if (game.special && !game.cells.some(Boolean)) say(SPECIALS[game.special].text);
+  if (game.special && !game.cells.some(Boolean)) {
+    say(SPECIALS[game.special].text);
+    $('game').classList.add('arrive');
+  }
   if (mode === 'tutorial') {
     store.markRulesSeen();
     guide();
@@ -402,6 +410,7 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
 /** Special maps look the part, and say all the time what is different. */
 function dress(special) {
   $('game').dataset.special = special ?? '';
+  $('game').classList.remove('arrive', 'lifted');
   $('badge').hidden = !special;
   $('badge').textContent = special ? SPECIALS[special].badge : '';
 }
@@ -555,6 +564,10 @@ function dig(a) {
     board.unearth(a, rarity);
     sayFind(find, isNew);
     emitEvent('treasure', { kind: sound, rare: rarity > 1, name: id });
+  }
+  if (store.settings.autoCross) {
+    const rest = change(ruledOutBy(a).filter((b) => game.cells[b] === EMPTY).map((b) => [b, MARK]));
+    if (rest.length) game.history.push(rest);
   }
   emitEvent('region', { done, total: game.level.size });
   if (done === game.level.size) win();
@@ -759,6 +772,7 @@ function win() {
     };
   }
   if (!fast) board.celebrate();
+  $('game').classList.add('lifted');
   const ticket = opening;
   showResult = () => {
     if (!showResult) return;
@@ -811,7 +825,7 @@ function setNextButton({ level: { size, difficulty }, mode, stage: from }, islan
   } else {
     newcomer = false;
     const { done } = store.getVoyage();
-    stage = from === undefined ? Math.min(done, TOTAL_MAPS) : Math.min(from + 1, done, TOTAL_MAPS);
+    stage = from === undefined || mode === 'tutorial' ? Math.min(done, TOTAL_MAPS) : Math.min(from + 1, done, TOTAL_MAPS);
     const map = stage < TOTAL_MAPS ? mapOf(stage) : sea ??= planSea();
     prepareNext(map.size, map.difficulty);
     if (stage < TOTAL_MAPS) label = map.special ? `Next: ${SPECIALS[map.special].name.toLowerCase()}` : `Next: ${stageTitle(stage)}`;
@@ -831,10 +845,17 @@ function setNextButton({ level: { size, difficulty }, mode, stage: from }, islan
     };
   }
   $('win-next').textContent = label;
-  $('lose-next').hidden = from !== undefined;
-  $('win-next').onclick = $('lose-next').onclick = () => {
+  // A lost map of the voyage can also be drawn anew.
+  const again = from < TOTAL_MAPS && mode !== 'tutorial';
+  $('lose-next').textContent = again ? 'Draw a fresh map' : 'New map';
+  $('win-next').onclick = () => {
     closeResult();
     go();
+  };
+  $('lose-next').onclick = () => {
+    closeResult();
+    if (again) openGame({ ...mapOf(from), stage: from, title: stageTitle(from) });
+    else go();
   };
 }
 
@@ -884,6 +905,7 @@ function bringHome(done) {
   $('haul-bar').style.setProperty('--share', from);
   const text = $('haul-text').textContent;
   const lands = 500 + goals.length * 60;
+  $('win').style.setProperty('--landed', `${(lands + 250) / 1000}s`); // stars and coins wait for the finds
   if (layer.showPopover) {
     layer.showPopover();
     goals.forEach((goal, i) => {
@@ -912,10 +934,17 @@ function bringHome(done) {
       };
     });
   }
-  const start = performance.now() + 640;
+  let start = performance.now() + lands + 900;
+  // A tap skips to the end.
+  $('win').addEventListener('pointerdown', () => {
+    start = -1e6;
+    for (const show of [...layer.getAnimations({ subtree: true }), ...$('win').getAnimations({ subtree: true })]) {
+      if (show.effect.getTiming().iterations !== Infinity) show.finish();
+    }
+  }, { once: true });
   const count = (now) => {
     if (!$('win').open) return;
-    const share = Math.min(1, Math.max(0, (now - start) / lands));
+    const share = Math.min(1, Math.max(0, (now - start) / 600));
     if (worth && share < 1) {
       $('haul-text').textContent = `Worth ${Math.round(worth * share)}`;
       requestAnimationFrame(count);
@@ -924,13 +953,14 @@ function bringHome(done) {
       $('haul-bar').style.setProperty('--share', to);
     }
   };
+  if (worth) $('haul-text').textContent = 'Worth 0';
   requestAnimationFrame(count);
 }
 
 function rainCoins() {
   const coins = Array.from({ length: 16 }, (_, i) => {
     const x = i % 2 ? (i * 7) % 13 : 100 - ((i * 5) % 13) - 8; // beside the text, not across it
-    return `<b style="left:${x}%;animation-delay:${(i % 6) * 0.12}s">${sprite('coin0')}</b>`;
+    return `<b style="left:${x}%;animation-delay:calc(var(--landed, 0s) + ${(i % 6) * 0.12 + 0.3}s)">${sprite('coin0')}</b>`;
   });
   $('win').querySelector('.coins').innerHTML = coins.join('');
 }
@@ -1046,6 +1076,7 @@ function renderStatus() {
     $('tracker').dataset.map = key;
     $('tracker').innerHTML = Array.from({ length: size }, (_, g) => `<i style="background-color:${board.colourOf(g)}"></i>`).join('');
   }
+  $('tracker').dataset.count = `${found.size}/${size}`;
   // Only a slot that changed is touched, so that the others keep still.
   [...$('tracker').children].forEach((slot, g) => {
     if (slot.classList.contains('found') === found.has(g)) return;
@@ -1093,6 +1124,21 @@ function afterMove() {
   renderStatus();
   save();
   if (!game.pendingHint) guide();
+  if (!game?.pendingHint) teachBlocking();
+}
+
+/** The first time the next step on an early map of the voyage is this idea, it is shown once, for free. */
+function teachBlocking() {
+  if (!game || !(game.stage > 0 && game.stage < 8) || !cellsWith(CHEST).length) return;
+  const { size, regions } = game.level;
+  if (cellsWith(MARK).some(treasureAt)) return;
+  const step = nextStep(size, regions, cellsWith(CHEST), [...cellsWith(MARK), ...cellsWith(SKULL)]);
+  if (step?.kind !== 'blocker' || !store.once('blocking')) return;
+  const unit = describeStep(step, size, board.colourName).match(/field of (.*), so/)?.[1];
+  if (!unit) return;
+  game.pendingHint = { ...step, text: `A new trick: a treasure here would touch or block every free field of ${unit}. So it must be empty.` };
+  showHint();
+  renderTools();
 }
 
 function save() {
@@ -1190,7 +1236,7 @@ function renderLog() {
   if (store.cannotSave()) $('log-info').textContent = 'This browser blocks saving. Your progress will be lost when you close it.';
   const voyage = store.getVoyage();
   const flawless = store.getFlawless();
-  $('log-stats').innerHTML = [[wins, wins === 1 ? 'hoard' : 'hoards'], [`${allStars(voyage)}/${TOTAL_MAPS * 3}`, 'stars'], [flawless.total, 'flawless'], [flawless.best, 'best run']]
+  $('log-stats').innerHTML = [[wins, wins === 1 ? 'hoard' : 'hoards'], [starTotal(), 'stars'], [flawless.total, 'flawless'], [flawless.best, 'best run']]
     .map(([n, text]) => `<li><b>${n}</b>${text}</li>`)
     .join('');
 }
@@ -1216,6 +1262,53 @@ tabs.forEach((tab, i) => {
   };
 });
 $('sail').onclick = sail;
+$('open-looks').onclick = () => {
+  renderLooks();
+  $('table').showModal();
+};
+$('table').addEventListener('close', () => {
+  $('open-looks').querySelector('small').textContent = LOOKS.find((l) => l.id === store.settings.look)?.name ?? '';
+});
+
+/* A copy of the progress, for a new phone or a cleaned browser */
+$('open-copy').onclick = () => {
+  $('copy-status').textContent = '';
+  $('copy-restore').hidden = true;
+  $('copy').showModal();
+};
+$('copy-save').onclick = async () => {
+  const file = new File([makeBackup(localStorage)], 'hoardoku-progress.json', { type: 'application/json' });
+  if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+    try {
+      await navigator.share({ files: [file] });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  $('copy-status').textContent = 'Saved as hoardoku-progress.json.';
+};
+$('copy-file').onchange = async () => {
+  const [file] = $('copy-file').files;
+  $('copy-file').value = '';
+  if (!file) return;
+  const good = file.size < 2e6 ? readBackup(await file.text()) : null;
+  $('copy-restore').hidden = !good;
+  if (!good) {
+    $('copy-status').textContent = 'This file is not a copy of Hoardoku progress.';
+    return;
+  }
+  const { done } = JSON.parse(good['hoardoku.voyage'] ?? '{"done":0}');
+  $('copy-status').textContent = `This copy has ${JSON.parse(good['hoardoku.wins'] ?? '0')} hoards and ${done} maps of the voyage. It replaces the progress on this device.`;
+  $('copy-restore').onclick = () => {
+    stopGame();
+    restoreBackup(good, localStorage);
+    location.reload();
+  };
+};
 $('lesson').onclick = () => {
   waiting = false;
   $('rules').close();
@@ -1247,7 +1340,7 @@ for (const id of ['open-help', 'settings-help']) {
 }
 for (const id of ['open-settings', 'game-settings']) {
   $(id).onclick = () => {
-    renderLooks();
+    $('open-looks').querySelector('small').textContent = LOOKS.find((l) => l.id === store.settings.look)?.name ?? '';
     openOver('settings');
   };
 }
@@ -1290,6 +1383,7 @@ function renderLooks() {
       const open = isUnlocked(look, voyage);
       const swatch = document.createElement('button');
       swatch.type = 'button';
+      swatch.className = 'swatch';
       swatch.dataset.look = look.id;
       swatch.setAttribute('aria-pressed', store.settings.look === look.id);
       swatch.setAttribute('aria-label', open ? look.name : `Locked. Finish ${ISLANDS[look.island].name}.`);

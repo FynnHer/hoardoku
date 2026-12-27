@@ -103,10 +103,12 @@ export function formatTime(ms) {
 
 // Call straight from a tap; phones refuse the share sheet otherwise.
 // Returns 'shared', 'cancelled', 'copied' or 'manual' (show the link for copying by hand).
-export async function shareLink({ title, text, url }, nav = navigator) {
+/** file is an optional picture, sent along where the phone allows it. */
+export async function shareLink({ title, text, url, file = null }, nav = navigator) {
   if (nav.share) {
+    const files = file && nav.canShare?.({ files: [file] }) ? { files: [file] } : {};
     try {
-      await nav.share({ title, text, url });
+      await nav.share({ title, text, url, ...files });
       return 'shared';
     } catch (e) {
       if (e.name === 'AbortError') return 'cancelled';

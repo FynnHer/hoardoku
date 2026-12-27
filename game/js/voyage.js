@@ -43,8 +43,23 @@ export function mapOf(n) {
 
 /* After the last island: routes of ten maps each on the open sea. */
 export const MAPS_PER_ROUTE = 10;
-const ROUTES = ['The Amber Passage', 'The Widow’s Current', 'The Long Quiet', 'The Lemon Run', 'The Gannet’s Way', 'The Lantern Line', 'The Queen’s Detour', 'The Way Home'];
-export const routeName = (i) => ROUTES[i % ROUTES.length] + (i < ROUTES.length ? '' : ` ${Math.floor(i / ROUTES.length) + 1}`);
+const E = 'easy';
+const D = 'medium';
+const HARD = 'hard';
+const X = 'expert';
+/* mix: the kinds of map on it. special: one that turns up more often than others. */
+export const ROUTES = [
+  { name: 'The Amber Passage', text: 'Calm water, low sun, and gold on every other sandbank.', mix: [[7, D], [8, E], [8, D], [9, E]], special: 'golden' },
+  { name: 'The Widow’s Current', text: 'It pulls to the left. So did he, she says.', mix: [[7, HARD], [8, HARD], [8, D], [9, D]], special: 'cursed' },
+  { name: 'The Long Quiet', text: 'Nothing for days. Then one very large island.', mix: [[10, E], [10, D], [12, E], [9, D]], special: 'giant' },
+  { name: 'The Lemon Run', text: 'Somebody asked for lemons. Small harbours, quick stops.', mix: [[6, HARD], [6, X], [7, HARD], [7, X]], special: 'golden' },
+  { name: 'The Gannet’s Way', text: 'Her old route, port for port. She did not take the easy one.', mix: [[8, X], [9, HARD], [9, X], [10, HARD]], special: 'giant' },
+  { name: 'The Lantern Line', text: 'Swing it twice for friend. Nobody swings back tonight.', mix: [[8, HARD], [9, HARD], [8, X], [7, X]], special: 'cursed' },
+  { name: 'The Queen’s Detour', text: 'Three weeks longer, and every bay worth it.', mix: [[9, D], [10, D], [10, HARD], [12, D]], special: 'golden' },
+  { name: 'The Way Home', text: 'You could sail it with your eyes shut. Please do not.', mix: [[10, HARD], [10, X], [12, D], [9, X]], special: 'giant' },
+];
+export const routeOf = (i) => ROUTES[i % ROUTES.length];
+export const routeName = (i) => routeOf(i).name + (i < ROUTES.length ? '' : ` ${Math.floor(i / ROUTES.length) + 1}`);
 export const starsOn = (voyage, island) =>
   Array.from({ length: PER_ISLAND }, (_, i) => voyage.stars[island * PER_ISLAND + i] ?? 0);
 export const allStars = (voyage) => Object.values(voyage.stars).reduce((sum, n) => sum + n, 0);
