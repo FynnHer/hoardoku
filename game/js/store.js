@@ -1,4 +1,6 @@
 /** Everything kept in the browser. All keys start with "hoardoku.". */
+import { dateKey } from './daily.js';
+
 const PREFIX = 'hoardoku.';
 
 function read(key, fallback) {
@@ -92,6 +94,49 @@ export function recordWin(kind, timeMs, counts) {
     write('bests', bests);
   }
   return { best: bests[key] ?? null, previous, isRecord };
+}
+
+/*
+ * Sums over all finished maps, by kind: { since, kinds: { "8-easy": { won, lost, timed, ms, mistakes, hints } } }.
+ * `timed` and `ms` cover wins at the first try only, like the best times. The rest covers every map, won or lost.
+ * `since` is the day counting began for players who had won maps before that, otherwise null.
+ */
+const NO_STATS = { won: 0, lost: 0, timed: 0, ms: 0, mistakes: 0, hints: 0 };
+export const getStats = () => ({ since: null, kinds: {}, ...read('stats', null) });
+
+/** timed: at the first try. Call it before recordWin, which leaves the traces of earlier wins. */
+export function recordStats(kindOfMap, { won, timed, timeMs, mistakes, hints }) {
+  const stats = read('stats', null) ?? { since: Object.keys(getBests()).length ? dateKey() : null, kinds: {} };
+  const key = kindKey(kindOfMap);
+  const kind = (stats.kinds[key] = { ...NO_STATS, ...stats.kinds[key] });
+  kind[won ? 'won' : 'lost']++;
+  kind.mistakes += mistakes;
+  kind.hints += hints;
+  if (won && timed) {
+    kind.timed++;
+    kind.ms += timeMs;
+  }
+  write('stats', stats);
+  // Lost maps have no time. A map played again says little about getting better.
+  if (timed) write('runs', [...read('runs', []), [Date.now(), key, won ? Math.round(timeMs) : 0, mistakes]].slice(-MAX_RUNS));
+}
+
+/* Every map finished at the first try, oldest first. Stored as [at, kind, ms, mistakes] to stay small. */
+const MAX_RUNS = 2000;
+export const getRuns = () => read('runs', []).map(([at, kind, ms, mistakes]) => ({ at, kind, ms, mistakes }));
+
+/* Real time with a map open and the clock running, without penalties. since: as for the stats. */
+export const getPlaytime = () => ({ ms: 0, since: null, ...read('playtime', null) });
+export function addPlaytime(ms) {
+  const { ms: before, since } = read('playtime', null) ?? { ms: 0, since: Object.keys(getBests()).length ? dateKey() : null };
+  write('playtime', { ms: before + ms, since });
+}
+
+/** All kinds of map added up. */
+export function sumStats({ kinds }) {
+  const sum = { ...NO_STATS };
+  for (const kind of Object.values(kinds)) for (const what of Object.keys(sum)) sum[what] += kind[what];
+  return sum;
 }
 
 /* Maps solved without a wrong dig or a hint, in total and in a row. */

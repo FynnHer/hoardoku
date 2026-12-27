@@ -119,6 +119,27 @@ await page.getByRole('button', { name: 'Challenge a friend' }).tap();
 const { url: link, text } = await page.evaluate(() => window.shared);
 assert.match(link, /&blind=1&t=\d+$/);
 assert.match(text, /Ultra hard/);
+
+// The log never mixes the two modes.
+const kinds = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('hoardoku.stats')).kinds));
+assert.deepEqual(kinds, ['8-medium-blind']);
+await page.locator('#win-home').tap();
+await page.locator('#tab-log').tap();
+const row = () => page.locator('#log-table tr').nth(1).textContent();
+assert.equal(await row(), '8×8·0:01··');
+await shot('blind-log-normal');
+await page.locator('#log-blind').tap();
+assert.match(await row(), /^8×8·0:\d\d··$/);
+assert.notEqual(await row(), '8×8·0:01··');
+await shot('blind-log');
+for (const [width, height] of [[320, 568], [375, 553]]) {
+  await page.setViewportSize({ width, height });
+  await noOverflow(`the log at ${width}`);
+  await shot(`blind-log-${width}x${height}`);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+
+// The friend's side
 await page.evaluate(() => localStorage.removeItem('hoardoku.saves'));
 await page.goto(link);
 await page.reload();
