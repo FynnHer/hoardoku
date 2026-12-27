@@ -16,7 +16,7 @@ export const CHAPTERS = [
     id: 'bare', drill: true, dig: true, par: 9, name: 'Read, don’t cross',
     idea: 'Crosses cost time. A treasure already rules out its row, column, colour and neighbours, so read them instead.',
     ask: 'No crosses here. Which field is certain? Dig it up.',
-    tip: 'Faster: count the free fields of a colour, and stop as soon as you reach two. Then look at the next colour.',
+    tip: 'Faster: count the free fields of a colour, and move on as soon as you reach two. Ultra hard maps are won this way.',
   },
   {
     id: 'line', drill: true, par: 9, name: 'Flat colours', trick: 'flat colour',

@@ -5,6 +5,7 @@
 #training > section { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 #nb-title { font: 700 27px/1.1 var(--display); color: #f7e2b0; text-shadow: 0 2px 3px #000; white-space: nowrap; }
 #training .bar-side { flex-basis: 48px; }
+#nb-leave::after { content: ''; display: block; width: 44px; height: 27px; background: url('../img/materials/back.webp') center / contain no-repeat; filter: drop-shadow(0 1px 1px #000); }
 #nb-clock { font-size: 24px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums lining-nums; }
 
 /* The contents */
@@ -49,7 +50,7 @@
 .ghost::after { content: '?' !important; position: absolute; left: auto !important; right: 6% !important; top: 0 !important; font: 800 20px/1.1 'Alegreya Sans', sans-serif !important; color: #fff !important; text-shadow: 0 0 3px #000, 0 0 3px #000 !important; }
 
 /* On the cover: a result, or the four shapes */
-#nb-cover { gap: 6px; padding: 14px; }
+#nb-cover { gap: 6px; padding: 14px; align-content: center; }
 #nb-cover::before { display: none; }
 #nb-cover h2 { font-size: 32px; }
 #nb-cover .big-time { font: 800 50px/1 'Alegreya Sans', sans-serif; }

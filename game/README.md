@@ -15,6 +15,7 @@ Plain HTML, CSS and JavaScript, with no build step. To run it, serve this folder
 | `js/hints.js` | Puts solver steps into words |
 | `js/progress.js` | How times and wrong digs change, for the log |
 | `js/store.js` | Saved games, best times and settings |
+| `js/training.js`, `js/notebook.js`, `js/drills.js` | The secret notebook: its screen, its lessons, and the logic that makes practice maps |
 | `js/hooks.js` | Where add-ons connect: `js/social.js` (daily map, challenges) and `audio/` |
 | `img/materials/` | Scans, engravings and museum pieces, with sources in `CREDITS.md` |
 
@@ -24,6 +25,8 @@ Plain HTML, CSS and JavaScript, with no build step. To run it, serve this folder
     node tests/verify.mjs 20      # every size and difficulty, one solution each
     node tests/play.mjs shots     # plays full games by touch, needs playwright
     node tests/log.mjs shots      # the numbers in the log, needs playwright
+    node tests/drills.mjs         # every trick and practice map in the notebook is right
+    node tests/training.mjs shots # finds the notebook and works through it by touch
     node tests/fit.mjs shots      # no screen scrolls, from 320 x 568 up
 
 Fonts: Grenze Gotisch and Alegreya Sans, SIL Open Font License (`fonts/OFL.txt`).
