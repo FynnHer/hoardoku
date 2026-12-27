@@ -6,6 +6,9 @@ const MARK = 'Hoardoku progress';
 const isCount = (n) => Number.isFinite(n) && n >= 0;
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const allCounts = (v) => Object.values(v).every(isCount);
+const isDayOrNull = (v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v);
+const STAT_FIELDS = ['won', 'lost', 'timed', 'ms', 'mistakes', 'hints'];
+const isStat = (v) => isObject(v) && STAT_FIELDS.every((what) => isCount(v[what]));
 
 /* What the game trusts most must have the right shape. */
 const SHAPES = {
@@ -14,6 +17,10 @@ const SHAPES = {
   'hoardoku.voyage': (v) => isObject(v) && isCount(v.done) && isObject(v.stars) && allCounts(v.stars),
   'hoardoku.sea': (v) => isObject(v) && isCount(v.sailed) && Array.isArray(v.stars) && allCounts(v.stars),
   'hoardoku.flawless': (v) => isObject(v) && allCounts(v),
+  'hoardoku.stats': (v) => isObject(v) && isObject(v.kinds) && Object.values(v.kinds).every(isStat)
+    && isDayOrNull(v.since),
+  'hoardoku.playtime': (v) => isObject(v) && isCount(v.ms) && isDayOrNull(v.since),
+  'hoardoku.runs': (v) => Array.isArray(v) && v.every((r) => Array.isArray(r) && r.length === 4 && /^\d+-[a-z-]+$/.test(r[1]) && [r[0], r[2], r[3]].every(isCount)),
   'hoardoku.hoard': (v) => isObject(v) && isCount(v.worth) && isObject(v.counts)
     && Object.values(v.counts).every((c) => isCount(c) || (Array.isArray(c) && c.every((n) => n === null || isCount(n)))),
   'hoardoku.notebook': (v) => isObject(v) && isObject(v.chapters) && Object.values(v.chapters).every((c) => isObject(c) && allCounts(c)),
