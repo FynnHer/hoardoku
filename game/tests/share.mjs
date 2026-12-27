@@ -82,6 +82,8 @@ const ben = await player('Ben', process.env.CHROME ? { executablePath: process.e
 console.log(`Anne: Chromium ${anne.browser.version()}, Ben: Chrome ${ben.browser.version()}`);
 await anne.shot('s1-home');
 
+await anne.page.locator('#tab-daily').tap();
+assert(await anne.button('Warm up').isVisible(), 'a new player is offered a warm-up on a hard day');
 await anne.daily();
 await ben.daily();
 const annesDaily = await anne.map();
@@ -91,7 +93,15 @@ assert.deepEqual(await ben.map(), annesDaily);
 console.log('ok  same date, same map');
 
 const daily = generateLevel({ size: 12, difficulty: 'hard', seed: 'DAILY20261227' });
-await anne.page.clock.runFor(83000);
+// Leaving shows the daily as begun, not as new.
+await anne.page.clock.runFor(5000);
+assert(await anne.page.evaluate(() => document.querySelector('#level-title').getClientRects()[0].height < 30), 'the title stays on one line');
+await anne.page.locator('#leave').tap();
+await anne.page.locator('#tab-daily').tap();
+assert.match(await anne.page.locator('[data-slot="home"]').textContent(), /3 coins left\.Continue, 0:0\d so far/);
+await anne.page.getByRole('button', { name: /^Continue, / }).last().tap();
+assert.deepEqual(await anne.map(), annesDaily);
+await anne.page.clock.runFor(78000);
 const annesWin = await anne.solve(daily);
 assert.match(annesWin, /Daily streak: 1 day\./);
 await anne.shot('s2-daily-won');
@@ -106,7 +116,7 @@ console.log('ok  daily time and streak are kept after a reload');
 await ben.page.goto(dailyLink);
 await ben.page.reload();
 await ben.shot('s4-challenged');
-await ben.button('Accept').tap();
+await ben.page.getByRole('button', { name: /^Continue, .* so far$/ }).last().tap(); // he had begun it himself
 assert.deepEqual(await ben.map(), annesDaily);
 assert.match(await ben.page.locator('#level-title').innerText(), /beat 1:[2-5]\d/);
 // Ben digs in three wrong places, loses, and is faster on the second try. That must not count as a win.
@@ -152,6 +162,14 @@ await anne.daily();
 await anne.map();
 assert.match(await anne.solve(generateLevel({ size: 7, difficulty: 'easy', seed: 'DAILY20261228' })), /Daily streak: 2 days/);
 console.log('ok  the next date brings a new map and a longer streak');
+
+// Ben has the Daily tab open at midnight.
+await ben.page.locator('#tab-daily').tap();
+assert.match(await ben.page.locator('[data-slot="home"]').textContent(), /27 December/);
+await ben.page.clock.setSystemTime(new Date('2026-12-28T00:00:05-08:00'));
+await ben.page.clock.runFor(16000);
+assert.match(await ben.page.locator('[data-slot="home"]').textContent(), /28 December: 7 × 7, easy.*Play today’s map/);
+console.log('ok  the open Daily tab changes at midnight');
 
 // A damaged link is explained, not followed.
 await ben.page.goto(`${home}#level=1-99-hard-ABC`);

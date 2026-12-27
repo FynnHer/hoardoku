@@ -60,6 +60,16 @@ export function describeRun({ ms, tries, mistakes, hints }) {
   return parts.join(', ');
 }
 
+// The message that goes with a shared link. Says nothing about where treasures lie.
+const COINS = 3;
+export function resultText(title, { ms, tries, mistakes, hints }, streak = 0) {
+  const lost = Math.min(mistakes, COINS);
+  const marks = ['🪙'.repeat(COINS - lost) + '❌'.repeat(lost)];
+  if (hints) marks.push('💡'.repeat(Math.min(hints, 5)));
+  if (streak >= 2) marks.push(`🔥 ${streak} days`);
+  return `${title}\n${formatTime(ms)}${tries > 1 ? `, ${ordinal(tries)} try` : ''}  ${marks.join('  ')}\nCan you beat me?`;
+}
+
 // A retry already knows part of the answer, so it cannot beat a first try.
 export function compareRuns(mine, theirs) {
   const gap = Math.floor(theirs.ms / 1000) - Math.floor(mine.ms / 1000);

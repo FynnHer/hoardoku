@@ -23,7 +23,8 @@ function savePrefs() {
 
 const EFFECTS = [
   'tap', 'mark1', 'mark2', 'mark3', 'unmark', 'dig', 'note', 'coins', 'gem', 'goblet', 'pearl', 'relic', 'bell',
-  'rare', 'mistake', 'undo', 'hint', 'start', 'pause', 'win', 'loss',
+  'rare', 'mistake', 'undo', 'hint', 'start', 'pause', 'win', 'loss', 'sweep',
+  'golden', 'giant', 'cursed',
 ];
 const REVEALS = ['coins', 'gem', 'goblet', 'pearl', 'relic', 'bell'];
 /** The game's treasure names, matched to the reveal that suits them. */
@@ -135,7 +136,7 @@ window.addEventListener('pagehide', () => ctx?.suspend());
 
 function play(name, { gain = 1, semitones = 0, delay = 0 } = {}) {
   const sound = buffers.get(name);
-  if (!ctx || !prefs.sound || !sound) return;
+  if (!ctx || !prefs.sound || !sound) return null;
   const node = ctx.createBufferSource();
   node.buffer = sound.buffer;
   node.playbackRate.value = 2 ** (semitones / 12);
@@ -144,6 +145,28 @@ function play(name, { gain = 1, semitones = 0, delay = 0 } = {}) {
   node.connect(level).connect(soundBus);
   node.start(ctx.currentTime + delay, sound.offset);
   node.onended = () => level.disconnect();
+  return { node, level };
+}
+
+/** Win, loss and Easter egg pieces are long: leaving the screen fades them and gives the music back. */
+let longPieces = [];
+function playLong(name, options) {
+  const piece = play(name, options);
+  if (piece) longPieces.push(piece);
+}
+function endLongPieces() {
+  if (!ctx || !longPieces.length) return;
+  const now = ctx.currentTime;
+  for (const { node, level } of longPieces) {
+    level.gain.setValueAtTime(level.gain.value, now);
+    level.gain.linearRampToValueAtTime(0, now + 0.3);
+    node.stop(now + 0.3);
+  }
+  longPieces = [];
+  const back = musicDuck.gain.value;
+  musicDuck.gain.cancelScheduledValues(now);
+  musicDuck.gain.setValueAtTime(back, now);
+  musicDuck.gain.linearRampToValueAtTime(1, now + 0.8);
 }
 
 function duck(depth, seconds) {
@@ -207,10 +230,17 @@ const effects = {
   blocked: () => play('tap', { gain: 0.8, semitones: -9 }),
   undo: () => play('undo', { gain: 0.8, semitones: vary(1) }),
   hint: () => play('hint', { gain: 0.8 }),
-  start() {
+  clear: () => play('sweep', { gain: 0.8, semitones: vary(1) }),
+  start({ special }) {
+    endLongPieces();
     music?.setProgress(0);
     muffle(false);
-    if (!quick()) play('start', { gain: 0.6 });
+    if (quick()) return;
+    play('start', { gain: 0.6 });
+    if (['golden', 'giant', 'cursed'].includes(special)) {
+      play(special, { delay: 0.7, gain: 0.8 });
+      duck(0.5, 2.5);
+    }
   },
   win() {
     if (quick()) {
@@ -218,12 +248,12 @@ const effects = {
       play('note', { delay: 0.17, semitones: 7 });
       return;
     }
-    play('win', { delay: 0.55, gain: 0.85 });
+    playLong('win', { delay: 0.55, gain: 0.85 });
     duck(0, 6.2);
   },
   loss() {
     if (quick()) return;
-    play('loss', { delay: 0.35, gain: 0.85 });
+    playLong('loss', { delay: 0.35, gain: 0.85 });
     duck(0.1, 4.5);
   },
   pause() {
@@ -231,11 +261,14 @@ const effects = {
     muffle(true);
   },
   resume: () => muffle(false),
-  home: () => muffle(false),
+  home() {
+    endLongPieces();
+    muffle(false);
+  },
   async secret() {
     if (!ctx || !prefs.sound) return;
     if (!buffers.has('secret')) await loadEffect('secret').catch(() => {});
-    play('secret', { gain: 0.85 });
+    playLong('secret', { gain: 0.85 });
     duck(0, 9);
   },
   performance() {

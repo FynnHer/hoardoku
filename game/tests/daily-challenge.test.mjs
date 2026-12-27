@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dateKey, previousKey, dailySpec, dailyDateOf, createDailyLog } from '../js/daily.js';
-import { challengeUrl, readChallenge, readPastedChallenge, formatTime, describeRun, compareRuns, shareLink } from '../js/challenge.js';
+import { challengeUrl, readChallenge, readPastedChallenge, formatTime, describeRun, compareRuns, resultText, shareLink } from '../js/challenge.js';
 
 const store = () => {
   const m = new Map();
@@ -69,6 +69,11 @@ test('retries travel in the link and never beat a first try', () => {
   assert.match(compareRuns(run(10000, 2), run(83500)), /still stands/);
   assert.match(compareRuns(run(10000, 2), run(83500, 2)), /You beat .* on your 2nd try/);
   assert.match(compareRuns(run(10000), run(83500, 2)), /^You beat/);
+});
+
+test('the shared text shows coins, hints and a streak from two days', () => {
+  assert.equal(resultText('Hoardoku', run(83500, 1, 1, 2), 3), 'Hoardoku\n1:23  🪙🪙❌  💡💡  🔥 3 days\nCan you beat me?');
+  assert.equal(resultText('Hoardoku', run(83500, 2), 1), 'Hoardoku\n1:23, 2nd try  🪙🪙🪙\nCan you beat me?');
 });
 
 test('a daily found on a retry keeps its number of tries', () => {

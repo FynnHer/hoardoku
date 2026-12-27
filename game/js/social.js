@@ -1,7 +1,9 @@
 // The Daily and Challenge parts of the interface: fills the "home" and "win" slots.
 import { dateKey, dailySpec, dailyDateOf, createDailyLog } from './daily.js';
-import { challengeUrl, readChallenge, readPastedChallenge, formatTime, describeRun, compareRuns, ordinal, shareLink, copyLink } from './challenge.js';
-import { startLevel, onWin } from './hooks.js';
+import { challengeUrl, readChallenge, readPastedChallenge, formatTime, describeRun, compareRuns, resultText, ordinal, shareLink, copyLink } from './challenge.js';
+import { startLevel, onWin, onEvent } from './hooks.js';
+import { formatLevelCode, randomSeed } from './generator.js';
+import { findSave, getWins } from './store.js';
 
 const log = createDailyLog({
   getItem: (k) => localStorage.getItem(k),
@@ -31,20 +33,42 @@ function niceDate(key) {
   return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 }
 
+const savedGame = (spec) => findSave(formatLevelCode(spec));
+
 function play(spec, target = null) {
   const daily = dailyDateOf(spec);
-  const goal = target ? `beat ${formatTime(target.ms)}` : '';
+  // A map that was already begun keeps the day it was begun on, and its time to beat.
+  const begun = savedGame(spec)?.meta;
+  const beat = target ?? begun?.target ?? null;
+  const goal = beat ? `: beat ${formatTime(beat.ms)}` : '';
+  // Opening a map adds a history entry. Without this, going back would bring a won challenge back.
+  clearHash();
   startLevel({
     ...spec,
     mode: daily ? 'daily' : 'challenge',
-    title: daily ? `Treasure of the day, ${goal || niceDate(daily)}` : `Challenge${goal && `: ${goal}`}`,
-    meta: { startedKey: dateKey(), target },
+    title: daily ? `Daily${goal || `, ${niceDate(daily)}`}` : `Challenge${goal}`,
+    meta: { startedKey: begun?.startedKey ?? dateKey(), target: beat },
   });
+}
+
+// "Continue, 1:24 so far" when the map was left unfinished, otherwise null.
+function continueLabel(spec) {
+  const save = savedGame(spec);
+  return save ? `Continue, ${formatTime(save.timeMs)} so far` : null;
+}
+
+function coinsLine(spec) {
+  const save = savedGame(spec);
+  return save ? el('p', { textContent: `${save.lives} ${save.lives === 1 ? 'coin' : 'coins'} left.` }) : null;
+}
+
+function clearHash() {
+  if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
 }
 
 function dropChallenge() {
   challenge = null;
-  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  clearHash();
 }
 
 function openSheet(title, ...content) {
@@ -59,7 +83,8 @@ function openSheet(title, ...content) {
 function shareButtons(spec, run) {
   const url = challengeUrl(location.href, spec, run);
   const daily = dailyDateOf(spec);
-  const text = `${daily ? `Hoardoku, ${niceDate(daily)}` : 'Hoardoku'} (${describe(spec)}): ${describeRun(run)}. Can you beat me?`;
+  const name = daily ? `Hoardoku, ${niceDate(daily)}` : 'Hoardoku';
+  const text = resultText(`${name} (${describe(spec)})`, run, daily ? log.streak(dateKey()) : 0);
   const copy = el('button', { type: 'button', className: 'social-button social-quiet', textContent: 'Copy link' });
   copy.onclick = async () => show(await copyLink(url));
   // The button itself reports success, so the layout never grows.
@@ -93,8 +118,9 @@ function challengeCard() {
   return el('section', { className: 'social-card social-challenge' },
     el('h2', { textContent: 'You have been challenged' }),
     el('p', { textContent: `${daily ? `Treasure of the day, ${niceDate(daily)}: ` : ''}${describe(spec)}.${run ? ` Time to beat: ${describeRun(run)}.` : ''}` }),
+    coinsLine(spec),
     el('div', { className: 'social-row' },
-      el('button', { type: 'button', className: 'social-button', textContent: 'Accept', onclick: () => play(spec, run) }),
+      el('button', { type: 'button', className: 'social-button', textContent: continueLabel(spec) ?? 'Accept', onclick: () => play(spec, run) }),
       close));
 }
 
@@ -113,14 +139,21 @@ function dailyCard() {
   const spec = dailySpec(today);
   const done = log.get(today);
   const streak = log.streak(today);
+  const begun = continueLabel(spec);
+  const warmUp = !done && !begun && getWins() < 3 && spec.difficulty !== 'easy';
   return el('section', { className: 'social-card' },
     el('h2', { textContent: 'Treasure of the day' }),
     el('p', { textContent: `${niceDate(today)}: ${describe(spec)}. The same map for everyone.` }),
     done ? el('p', { className: 'social-time', textContent: `${done.tries > 1 ? 'Found' : 'Your time'}: ${describeRun(done)}` }) : null,
     weekRow(today),
     streak ? el('p', { textContent: `Streak: ${days(streak)}. Best: ${days(log.bestStreak())}.` }) : null,
-    done ? shareButtons(spec, done) : el('button', { type: 'button', className: 'social-button',
-      textContent: 'Play today’s map', onclick: () => play(dailySpec(dateKey())) }));
+    done ? null : coinsLine(spec),
+    warmUp ? el('p', { textContent: 'Today’s is a big one. Warm up first?' }) : null,
+    done ? shareButtons(spec, done) : el('div', { className: 'social-row' },
+      el('button', { type: 'button', className: 'social-button', textContent: begun ?? 'Play today’s map',
+        onclick: () => play(dailySpec(dateKey())) }),
+      warmUp ? el('button', { type: 'button', className: 'social-button social-quiet', textContent: 'Warm up',
+        onclick: () => startLevel({ size: 6, difficulty: 'easy', seed: randomSeed(), title: 'Warm-up' }) }) : null));
 }
 
 // Installed iPhone apps never receive tapped links, so a link can also be pasted.
@@ -145,7 +178,9 @@ function openPasteSheet() {
 }
 
 // One card at a time, because no screen may scroll. The daily returns after Dismiss or a win.
+let shownDay = '';
 function renderHome() {
+  shownDay = dateKey();
   slot('home')?.replaceChildren(
     challengeCard() ?? dailyCard(),
     el('button', { type: 'button', className: 'quiet', textContent: 'Got a challenge link?', onclick: openPasteSheet }),
@@ -174,10 +209,14 @@ function renderWin({ size, difficulty, seed, meta, timeMs, attempt, mistakes, hi
 }
 
 onWin(renderWin);
+// 'home' is announced just before the game saves itself, so wait for that to finish.
+onEvent((name) => { if (name === 'home') queueMicrotask(renderHome); });
 addEventListener('hashchange', () => {
   const found = readChallenge(location.href);
   if (found) { challenge = found; renderHome(); }
 });
 // A game left open overnight should offer the new day's map.
+document.querySelector('#tab-daily')?.addEventListener('click', renderHome);
+setInterval(() => { if (dateKey() !== shownDay) renderHome(); }, 15_000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) renderHome(); });
 renderHome();

@@ -10,6 +10,7 @@ const PATTERNS = {
   tap: [10],
   mark: [14],
   unmark: [10],
+  blocked: [18, 40, 18],
   undo: [10, 35, 10],
   hint: [14, 50, 22],
   start: [30, 110, 30],
@@ -20,7 +21,7 @@ const PATTERNS = {
   loss: [260, 90, 360],
   secret: [30, 60, 30, 60, 70, 60, 30, 60, 120],
 };
-const QUICK = { mark: [10], unmark: [10], treasure: [28], mistake: [90], win: [60], loss: [120] };
+const QUICK = { mark: [10], unmark: [10], blocked: [12], treasure: [28], mistake: [90], win: [60], loss: [120] };
 /** Extra ticks for the big moments on older iPhones, on top of the one from the finger. */
 const EXTRA_TICKS = { treasure: 1, rare: 2, mistake: 2, win: 3, loss: 2, secret: 3 };
 
