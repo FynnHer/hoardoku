@@ -88,6 +88,11 @@ await start(options);
 await ready();
 await shot('3-new');
 
+const outline = () => page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
+await page.locator('.cell').first().evaluate((cell) => cell.focus({ focusVisible: true }));
+assert.equal(await outline(), 'none', 'no frame around a field for players who touch');
+await page.keyboard.press('ArrowRight');
+assert.equal(await outline(), 'solid', 'but a frame with the keyboard');
 const wrong = treasures.includes(0) ? 1 : 0;
 await tap(wrong);
 assert.equal(await state(wrong), '1', 'a tap marks');

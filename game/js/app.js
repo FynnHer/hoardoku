@@ -516,6 +516,7 @@ function tap(a, now = performance.now()) {
   }
   // Two quick taps on a cross only take it away and put it back. They never dig.
   lastTap = { cell: game.cells[a] === MARK ? -1 : a, at: now };
+  if (game.cells[a] === SKULL) say('You dug here and found nothing. The red cross stays, so you remember.');
   if (game.cells[a] > MARK) return;
   if (!game.pendingHint) say('');
   const marking = game.cells[a] === EMPTY;
@@ -1580,6 +1581,9 @@ tearEdges();
 showTab(location.hash.includes('level=') ? 'daily' : 'play');
 addEventListener('hashchange', () => location.hash.includes('level=') && showTab('daily'));
 // Safari ignores touch-action for pinching.
+// The frame around the focused button or field is for keyboards.
+addEventListener('keydown', () => { document.documentElement.dataset.keys = ''; }, true);
+addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys; }, true);
 addEventListener('gesturestart', (e) => e.preventDefault());
 setStarter((options) => openGame(options.title === FIRST_MAP.title ? FIRST_MAP : options));
 renderRuleDemo();
