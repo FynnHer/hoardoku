@@ -4,7 +4,7 @@
  */
 import { onEvent } from '../js/hooks.js';
 import { createMusic } from './music.js';
-import { isAppleTouch, setTicks, stopVibration, support, vibrate } from './haptics.js';
+import { bump, isAppleTouch, setTicks, stopVibration, support, vibrate } from './haptics.js';
 
 const KEY = 'hoardoku.audio';
 const prefs = { music: true, musicVolume: 0.6, sound: true, soundVolume: 0.8, vibration: true, muted: false };
@@ -154,7 +154,10 @@ function playLong(name, options) {
   const piece = play(name, options);
   if (piece) longPieces.push(piece);
 }
+let afterWin = 0;
 function endLongPieces() {
+  clearTimeout(afterWin);
+  stopRumble();
   if (!ctx || !longPieces.length) return;
   const now = ctx.currentTime;
   for (const { node, level } of longPieces) {
@@ -175,6 +178,57 @@ function duck(depth, seconds) {
   musicDuck.gain.cancelScheduledValues(now);
   musicDuck.gain.setTargetAtTime(depth, now, 0.08);
   musicDuck.gain.setTargetAtTime(1, now + seconds, 0.7);
+}
+
+/**
+ * iPhones can't play vibration patterns, so there each buzz becomes a short, low thump.
+ * The speaker shakes the case a little with it. The pitch is the D of the music.
+ */
+let thumps = [];
+function stopRumble() {
+  if (!ctx) return;
+  for (const { tone, level } of thumps) {
+    level.gain.cancelScheduledValues(ctx.currentTime);
+    level.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
+    tone.stop(ctx.currentTime + 0.05);
+  }
+  thumps = [];
+}
+function rumble(pattern) {
+  if (!ctx || !prefs.sound) return;
+  stopRumble();
+  let at = ctx.currentTime;
+  pattern.forEach((ms, i) => {
+    const seconds = ms / 1000;
+    if (i % 2 === 0) {
+      const strength = Math.min(0.55, 0.12 + ms / 260);
+      const length = Math.max(0.05, seconds);
+      const tone = ctx.createOscillator();
+      const level = ctx.createGain();
+      tone.type = 'triangle';
+      tone.frequency.setValueAtTime(220, at);
+      tone.frequency.exponentialRampToValueAtTime(146.8, at + 0.03);
+      level.gain.setValueAtTime(0, at);
+      level.gain.linearRampToValueAtTime(strength, at + 0.004);
+      level.gain.setTargetAtTime(0, at + length * 0.6, length * 0.25);
+      tone.connect(level).connect(soundBus);
+      tone.start(at);
+      tone.stop(at + length * 2.2);
+      tone.onended = () => level.disconnect();
+      thumps.push({ tone, level });
+    }
+    at += seconds;
+  });
+}
+
+function feel(name, detail = {}) {
+  if (!prefs.vibration) return;
+  const fast = quick();
+  const pattern = vibrate(name, fast, detail);
+  if (fast) return;
+  bump(name, detail);
+  // plain taps and marks have a sound of their own that is short enough
+  if (pattern && support === 'limited' && !['tap', 'mark', 'unmark'].includes(name)) rumble(pattern);
 }
 
 const muffle = (on) => ctx && musicFilter.frequency.setTargetAtTime(on ? 480 : 18000, ctx.currentTime, 0.25);
@@ -202,6 +256,27 @@ function scratch(name) {
   swipe = gap < 220 ? swipe + 1 : 0;
   lastMark = now;
   play(name, { gain: 0.75 * Math.max(0.25, 0.8 ** swipe), semitones: vary(1.5) });
+}
+
+/** Good news on the win screen waits for the winning tune to finish. Several at once share one moment. */
+let wonAt = -Infinity;
+const RANKING = ['record', 'unlock', 'rank'];
+let waiting = null;
+function leave() {
+  wonAt = -Infinity;
+  waiting = null;
+}
+function reward(sound, name) {
+  if (quick()) return;
+  const wait = Math.max(0, wonAt + 6100 - performance.now());
+  if (wait && waiting && RANKING.indexOf(waiting) > RANKING.indexOf(name)) return;
+  clearTimeout(afterWin);
+  waiting = name;
+  afterWin = setTimeout(() => {
+    waiting = null;
+    playLong(sound, { gain: 0.85 });
+    feel(name);
+  }, wait);
 }
 
 let wasQuick = quick();
@@ -232,6 +307,7 @@ const effects = {
   hint: () => play('hint', { gain: 0.8 }),
   clear: () => play('sweep', { gain: 0.8, semitones: vary(1) }),
   start({ special }) {
+    leave();
     endLongPieces();
     music?.setProgress(0);
     muffle(false);
@@ -248,6 +324,7 @@ const effects = {
       play('note', { delay: 0.17, semitones: 7 });
       return;
     }
+    wonAt = performance.now();
     playLong('win', { delay: 0.55, gain: 0.85 });
     duck(0, 6.2);
   },
@@ -262,9 +339,14 @@ const effects = {
   },
   resume: () => muffle(false),
   home() {
+    leave();
+    stopVibration();
     endLongPieces();
     muffle(false);
   },
+  rank: () => reward('golden', 'rank'),
+  record: () => reward('gem', 'record'),
+  unlock: () => reward('rare', 'unlock'),
   async secret() {
     if (!ctx || !prefs.sound) return;
     if (!buffers.has('secret')) await loadEffect('secret').catch(() => {});
@@ -281,18 +363,21 @@ const effects = {
 
 /* A button's own event (undo, hint, ...) replaces the plain knock of its tap. */
 let tapTimer = 0;
+let rareFind = false;
 export function handle(name, detail = {}) {
   if (name === 'tap') {
     clearTimeout(tapTimer);
     tapTimer = setTimeout(() => {
       effects.tap();
-      if (prefs.vibration) vibrate('tap', quick());
+      feel('tap');
     });
     return;
   }
   if (name !== 'home' && name !== 'performance' && name !== 'region') clearTimeout(tapTimer);
   effects[name]?.(detail);
-  if (prefs.vibration) vibrate(name === 'treasure' && detail.rare ? 'rare' : name, quick());
+  // "region" follows each treasure at once and knows how full the map is
+  if (name === 'treasure') rareFind = Boolean(detail.rare);
+  if (!RANKING.includes(name)) feel(name, name === 'region' ? { ...detail, rare: rareFind } : detail);
 }
 onEvent(handle);
 // Performance mode is an attribute on <html>; follow it the moment it changes.
@@ -307,7 +392,7 @@ if (prefs.sound) (window.requestIdleCallback ?? setTimeout)(() => EFFECTS.forEac
 const ROWS = [
   ['music', 'Music', 'Shanties, waves and gulls. Off in performance mode.', 'musicVolume'],
   ['sound', 'Sounds', isAppleTouch ? 'Quill, spade and treasure. The silent switch mutes them.' : 'Quill, spade and treasure.', 'soundVolume'],
-  ['vibration', 'Vibration', support === 'limited' ? 'A light tick when you tap. iPhones allow web games nothing stronger.' : 'Light for marks, strong for treasure and mistakes.'],
+  ['vibration', 'Vibration', support === 'limited' ? 'A tick for each tap, with low thumps and small bumps for the big moments.' : 'Light for marks, building up as you fill the map.'],
 ];
 
 function fillSettings(slot) {
@@ -330,6 +415,7 @@ function fillSettings(slot) {
       Object.assign(slider, { type: 'range', min: 0, max: 100, value: prefs[volumeKey] * 100, className: 'volume', disabled: !prefs[key] });
       slider.setAttribute('aria-label', `${title} volume`);
       slider.addEventListener('input', () => {
+        if (Math.round(slider.value / 10) !== Math.round(prefs[volumeKey] * 10)) feel('mark');
         prefs[volumeKey] = slider.value / 100;
         applyPrefs();
       });
@@ -349,7 +435,7 @@ function fillSettings(slot) {
       if (key === 'sound' && box.checked) play('coins');
       if (key === 'vibration') {
         setTicks(box.checked);
-        if (box.checked) vibrate('treasure');
+        if (box.checked) feel('region', { done: 1, total: 1 });
         else stopVibration();
       }
     });
