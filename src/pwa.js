@@ -1,5 +1,10 @@
 // Install help, offline support and updates. Loaded by the tags build.mjs adds.
 (() => {
+  // Installing and offline use need https, and http would keep separate saved times.
+  if (location.protocol === "http:" && !["localhost", "127.0.0.1"].includes(location.hostname)) {
+    location.protocol = "https:";
+    return;
+  }
   const root = new URL("../", document.currentScript.src);
   const doc = document.documentElement;
   const ua = navigator.userAgent;

@@ -49,7 +49,7 @@ function dropChallenge() {
 function shareButtons(spec, ms) {
   const url = challengeUrl(location.href, spec, ms);
   const daily = dailyDateOf(spec);
-  const what = daily ? `the Hoardoku treasure of the day (${niceDate(daily)})` : `this ${describe(spec)} Hoardoku`;
+  const what = daily ? `the Hoardoku treasure of the day (${niceDate(daily)})` : `this ${spec.difficulty} ${spec.size} × ${spec.size} Hoardoku`;
   const text = `I found ${what} in ${formatTime(ms)}. Can you beat me?`;
   const status = el('p', { className: 'social-status', role: 'status' });
   const byHand = el('input', { className: 'social-input', readOnly: true, hidden: true, value: url });
@@ -76,9 +76,10 @@ function challengeCard() {
     return el('section', { className: 'social-card' }, el('p', { textContent: LINK_ERRORS[challenge.error] }), close);
   }
   const { spec, ms } = challenge;
+  const daily = dailyDateOf(spec);
   return el('section', { className: 'social-card social-challenge' },
     el('h2', { textContent: 'You have been challenged' }),
-    el('p', { textContent: `${describe(spec)}.${ms ? ` Time to beat: ${formatTime(ms)}.` : ''}` }),
+    el('p', { textContent: `${daily ? `Treasure of the day, ${niceDate(daily)}: ` : ''}${describe(spec)}.${ms ? ` Time to beat: ${formatTime(ms)}.` : ''}` }),
     el('div', { className: 'social-row' },
       el('button', { type: 'button', className: 'social-button', textContent: 'Accept', onclick: () => play(spec, ms) }),
       close));

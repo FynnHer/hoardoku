@@ -3,10 +3,13 @@
 .social-card { display: grid; gap: 8px; padding: 16px; border-radius: 10px; background: var(--water); }
 .social-challenge { background: var(--sand); color: var(--ink); }
 .social-card summary { font-weight: 700; cursor: pointer; }
+details.social-card { display: block; }
 .social-card form { margin-top: 12px; }
 .social-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .social-button { flex: 1 1 130px; min-height: 48px; padding: 8px 14px; border-radius: 10px; background: var(--gold); color: var(--ink); font-size: 18px; font-weight: 800; }
+.social-share .social-button { flex-basis: auto; font-size: 17px; white-space: nowrap; }
 .social-quiet { background: none; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }
 .social-input { flex: 2 1 180px; min-width: 0; min-height: 48px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--foam); color: var(--ink); font: inherit; }
 .social-time { font-size: 20px; font-weight: 800; }
+.social-card .social-status { margin-top: 8px; }
 .social-status:empty { display: none; }
