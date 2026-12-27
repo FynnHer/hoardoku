@@ -19,7 +19,7 @@ html:not(.pwa-can-install) [data-pwa-install] { display: none !important; }
   position: fixed; z-index: 100; left: 12px; right: 12px; margin: 0 auto; max-width: 440px;
   top: calc(12px + env(safe-area-inset-top)); padding: 8px 8px 8px 16px; border-radius: 6px;
   display: flex; align-items: center; gap: 10px; box-shadow: 0 6px 18px rgb(0 0 0 / .5);
-  background: #e9cf98 url('../img/parchment.jpg') center / 640px; color: var(--paper-ink);
+  background: #e9cf98 url('../img/materials/paper.jpg') center / 640px; color: var(--paper-ink);
   font-weight: 700; line-height: 1.2;
 }
 .pwa-toast span { flex: 1; }

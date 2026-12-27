@@ -15,7 +15,7 @@ import { describeRun } from './challenge.js';
 import * as store from './store.js';
 
 const LIVES = 3;
-const DOUBLE_TAP_MS = 320;
+const DOUBLE_TAP_MS = 280; // longer, and quickly correcting a mark would dig
 const HINTS = 3; // more are possible, but they cost the star for time
 const HINT_PENALTY_MS = 20_000;
 const DIG_PENALTY_MS = 20_000;
@@ -1337,6 +1337,7 @@ $('table').addEventListener('close', () => {
 });
 
 /* A copy of the progress, for a new phone or a cleaned browser */
+$('open-credits').onclick = () => $('credits').showModal();
 $('open-copy').onclick = () => {
   $('copy-status').textContent = '';
   $('copy-restore').hidden = true;

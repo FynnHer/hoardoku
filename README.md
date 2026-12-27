@@ -17,7 +17,7 @@
 ## What the game needs
 
 - `index.html` at the top of its folder, with relative paths and nothing loaded from other websites.
-- The styles `.sheet`, `.primary` and `.plain`, and `img/parchment.jpg`, which the install steps and messages share.
+- The styles `.sheet`, `.primary` and `.plain`, and `img/materials/paper.jpg`, which the install steps and messages share.
 - A map screen with the id `game` that is `hidden` when closed. Messages wait until then.
 - An install button anywhere: `<button data-pwa-install>Install app</button>`. It hides itself once the app is installed.
 - `env(safe-area-inset-*)` padding on the edges of the screen.

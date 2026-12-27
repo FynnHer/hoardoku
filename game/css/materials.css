@@ -1,0 +1,104 @@
+/*
+ * The look made from real things: scanned planks, paper, leather and metal, old engravings
+ * and photographed museum pieces. Load it after style.css and social.css.
+ * Sources and licences: img/materials/CREDITS.md
+ */
+
+:root {
+  --m-paper: url('../img/materials/paper.jpg');
+  --m-leather: url('../img/materials/leather.jpg');
+  --m-metal: url('../img/materials/brass.jpg');
+  --gilt: #c9983f;
+  --hide: #4a2a1a;
+}
+[data-look='sand'] { --hide: #6b4a26; }
+[data-look='dawn'] { --hide: #4d4146; }
+[data-look='moss'] { --hide: #33472c; }
+[data-look='bone'] { --hide: #5f4f38; }
+[data-look='velvet'] { --hide: #571d29; }
+[data-look='ember'] { --hide: #652d14; }
+[data-look='lagoon'] { --hide: #1d4c53; }
+[data-look='deep'] { --hide: #342e52; }
+
+/* The table */
+body { background: linear-gradient(var(--tint), var(--tint)), #22140d url('../img/materials/table.jpg') 0 0 / 640px; background-blend-mode: var(--blend), normal; }
+#game { background: radial-gradient(ellipse 95% 60% at 50% 46%, var(--lamp), transparent 70%), radial-gradient(ellipse at 50% 45%, transparent 40%, rgb(0 0 0 / .6)); }
+
+/* Paper: darker and browner towards the edges, as if it had been handled */
+.home-body .social-card, .sheet, .board-wrap::before, .paper, .cover, .sea-chart, .rule-strip svg {
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(110 62 22 / .3)), #e4cc9c var(--m-paper) center / 420px;
+}
+.rule-strip svg { background-size: auto, 200px; }
+#settings form { background: #e4cc9c var(--m-paper) center bottom / 420px; }
+
+/* Red leather with a gilt line, like the spine of a log book */
+.primary, .sheet .primary {
+  border-radius: 4px;
+  background: #8f1f28 var(--m-leather) center / 192px;
+  background-blend-mode: soft-light;
+  color: #ffeecb;
+  text-shadow: 0 1px 1px rgb(40 0 4 / .8);
+  box-shadow: inset 0 0 0 1px #3f080d, inset 0 0 0 4px #8f1f28, inset 0 0 0 5.5px var(--gilt), inset 0 0 14px 6px rgb(40 0 4 / .45), 0 1px 0 #3f080d, 0 3px 5px rgb(0 0 0 / .55);
+}
+.primary:active, .sheet .primary:active { background-color: #6f141c; box-shadow: inset 0 0 0 1px #3f080d, inset 0 0 0 4px #6f141c, inset 0 0 0 5.5px var(--gilt), inset 0 3px 12px 6px rgb(20 0 2 / .6); }
+
+/* Stitched leather */
+.quiet, .tools button, .chips button {
+  border-radius: 5px;
+  background: var(--hide) var(--m-leather) center / 192px;
+  background-blend-mode: soft-light;
+  color: #fbe6bd;
+  text-shadow: 0 1px 1px rgb(0 0 0 / .8);
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .55), inset 0 1.5px 0 rgb(255 226 180 / .16), inset 0 0 12px rgb(0 0 0 / .4), 0 3px 5px rgb(0 0 0 / .55);
+}
+.quiet, .tools button { position: relative; }
+.quiet::before, .tools button::before { content: ''; position: absolute; inset: 4px; border: 1px dashed rgb(236 200 140 / .42); border-radius: 3px; pointer-events: none; }
+.tools button:active:not(:disabled), .quiet:active { background-color: #2a1810; }
+.ultra .chips button:not([aria-pressed='true']) { background: #5a1a24 var(--m-leather) center / 192px; background-blend-mode: soft-light; }
+
+/* Worn brass */
+.chips button[aria-pressed='true'], .tools .active, .tools button[aria-pressed='true'], .badge,
+.home-body .social-button:not(.social-quiet), .news button, .social-week .found, .social-month .found {
+  background: #d3a24a var(--m-metal) center / 180px;
+  background-blend-mode: hard-light;
+  color: var(--paper-ink);
+  text-shadow: 0 1px 0 rgb(255 240 200 / .5);
+}
+.chips button[aria-pressed='true'], .tools .active, .tools button[aria-pressed='true'], .badge, .home-body .social-button:not(.social-quiet), .news button {
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 #ffeebc, inset 0 -1.5px 0 #6d4409, inset 0 0 9px rgb(94 54 6 / .6), 0 2px 4px rgb(0 0 0 / .5);
+}
+[data-special='giant'] .badge { background-color: #86ab9a; }
+[data-special='cursed'] .badge { background: #5b2a72; }
+.social-quiet { border-radius: 4px; }
+
+/* The bar at the bottom is the edge of the desk */
+.tabs { border-top: 0; background: #2a1710 var(--m-leather) center / 192px; background-blend-mode: soft-light; box-shadow: inset 0 1px 0 rgb(255 214 150 / .3), inset 0 2px 0 #0d0603, inset 0 5px 0 -1px var(--gilt), 0 -4px 9px rgb(0 0 0 / .55); }
+
+/* Finds */
+.find { background-image: url('../img/materials/finds.webp'); }
+.haul .find, .rule-demo .find { filter: none; }
+
+/* Engravings */
+.island { position: relative; }
+.island::before { display: none; content: ''; position: absolute; z-index: 0; right: 8px; top: 4px; width: 150px; height: 88px; background: url('../img/materials/ship.webp') center / contain no-repeat; opacity: .5; }
+.island > * { position: relative; }
+@media (min-height: 720px) {
+  .island::before { display: block; }
+  .island h2, .island p { max-width: calc(100% - 128px); }
+}
+.cover::before { content: ''; position: absolute; left: 12%; right: 12%; top: 5%; height: 34%; background: url('../img/materials/ship.webp') center / contain no-repeat; opacity: .8; }
+
+[data-performance] .island::before, [data-performance] .cover::before { display: none; }
+[data-performance] body { background: #111; }
+[data-performance] #game { background: none; }
+
+/* A compass lies on the free part of the table, half out of the picture. A background can't widen the page. */
+@media (orientation: portrait) and (min-height: 760px) {
+  html:not([data-performance]) #game {
+    background: url('../img/materials/compass.webp') calc(100% + 72px) calc(100% - 84px) / 132px auto no-repeat,
+      radial-gradient(ellipse 95% 60% at 50% 46%, var(--lamp), transparent 70%), radial-gradient(ellipse at 50% 45%, transparent 40%, rgb(0 0 0 / .6));
+  }
+}
+#win .plain, #win .social-button { border-radius: 4px; }

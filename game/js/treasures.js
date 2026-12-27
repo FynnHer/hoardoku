@@ -1,6 +1,6 @@
 /**
- * Everything that can be dug up, in four sets of six. The pictures are in img/finds.webp,
- * drawn by tools/bake-treasures.mjs in the order of SPRITES.
+ * Everything that can be dug up, in four sets of six. The pictures are in img/materials/finds.webp,
+ * photographed museum pieces in the order of SPRITES (see CREDITS.md there).
  */
 const METALS = ['Golden', 'Silver', 'Copper'];
 const GEMS = ['Ruby', 'Emerald', 'Sapphire', 'Amethyst'];
@@ -52,7 +52,7 @@ export const SETS = [
       'The letter said: “It sleeps under the ship. Do not knock five times.”',
     ],
     kinds: [
-      K('shell', 'Pearl oyster', 'pearl', 1, 'Closed for thirty years. It opened for you.'),
+      K('shell', 'Pearl shell', 'pearl', 1, 'Closed for thirty years. It opened for you.'),
       K('starfish', 'Dried starfish', 'pearl', 1, 'Sailors kept one in a pocket against getting lost.'),
       K('bottle', 'Message in a bottle', 'goblet', 1, '“Still here. Still happy. Send lemons.”'),
       K('anchor', '{metal} anchor charm', 'bell', 2, 'Given to a sailor who promised to come back.'),
@@ -100,7 +100,7 @@ function drawVariant({ variants }) {
 }
 export const SECRET_KIND = 'eye';
 
-/** Every picture in img/finds.webp, row by row. */
+/** Every picture in img/materials/finds.webp, row by row. */
 export const SPRITES = [...KINDS.flatMap((k) => k.variants.map((_, v) => k.id + v)), 'chest0', 'coin0'];
 export const SPRITE_COLUMNS = 10;
 

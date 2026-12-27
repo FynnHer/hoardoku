@@ -234,7 +234,7 @@ await page.locator('#tab-play').tap();
 await page.locator('#continue').tap();
 await ready();
 assert.match(await page.locator('#clock').textContent(), /\.\d$/);
-assert.equal(await page.locator('.cell .find').count(), 0);
+assert.equal(new Set(await page.locator('.cell .find').evaluateAll((all) => all.map((e) => e.outerHTML))).size, 1, 'the same chest everywhere');
 await shot('9c-performance');
 await page.locator('#game-settings').tap();
 await page.locator('[data-setting="performance"]').tap();

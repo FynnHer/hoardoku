@@ -1,4 +1,5 @@
 import { paintChart } from './chart.js';
+import { sprite } from './treasures.js';
 
 /** Draws the map and turns touches into cell actions. Knows no game rules. */
 
@@ -7,7 +8,7 @@ export const MARK = 1;
 export const CHEST = 2;
 export const SKULL = 3;
 
-const SYMBOL = { [MARK]: 'cross', [CHEST]: 'chest', [SKULL]: 'wrong' };
+const SYMBOL = { [MARK]: 'cross', [SKULL]: 'wrong' };
 const STATE_NAME = ['unknown', 'marked empty', 'treasure', 'wrong dig'];
 
 /* Flat, and at least 15 apart (CIELAB) for normal and for red-green colour-blind eyes. */
@@ -125,7 +126,7 @@ export function createBoard(root, handlers) {
   function paint(a, state) {
     const cell = cells[a];
     cell.dataset.state = state;
-    cell.innerHTML = state === EMPTY ? '' : (state === CHEST && handlers.treasureArt(a)) || `<svg aria-hidden="true"><use href="#${SYMBOL[state]}"/></svg>`;
+    cell.innerHTML = state === EMPTY ? '' : state === CHEST ? handlers.treasureArt(a) || sprite('chest0') : `<svg aria-hidden="true"><use href="#${SYMBOL[state]}"/></svg>`;
     const row = Math.floor(a / size) + 1;
     cell.setAttribute('aria-label', `Row ${row}, column ${(a % size) + 1}, ${colourName(regions[a])}, ${STATE_NAME[state]}`);
   }

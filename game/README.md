@@ -15,7 +15,7 @@ Plain HTML, CSS and JavaScript, with no build step. To run it, serve this folder
 | `js/hints.js` | Puts solver steps into words |
 | `js/store.js` | Saved games, best times and settings |
 | `js/hooks.js` | Where add-ons connect: `js/social.js` (daily map, challenges) and `audio/` |
-| `img/` | Wood and paper, painted by `tools/make-textures.mjs` |
+| `img/materials/` | Scans, engravings and museum pieces, with sources in `CREDITS.md` |
 
 ## Tests
 

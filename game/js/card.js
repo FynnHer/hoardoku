@@ -11,7 +11,7 @@ const load = (src) => new Promise((resolve, reject) => {
 /** lines: { title, subtitle, time, coins, lost, note }. Gives a PNG file. */
 export async function drawCard({ title, subtitle, time, coins, lost, note, finds: found = [] }) {
   const [wood, paper, finds] = await Promise.all([
-    load('../img/wood.jpg'), load('../img/parchment.jpg'), load('../img/finds.webp'),
+    load('../img/materials/table.jpg'), load('../img/materials/paper.jpg'), load('../img/materials/finds.webp'),
     document.fonts.load('700 100px "Grenze Gotisch"'), document.fonts.load('700 40px "Alegreya Sans"'),
   ]);
   const size = 1080;
