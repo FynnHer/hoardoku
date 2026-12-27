@@ -16,6 +16,7 @@ const SHAPES = {
   'hoardoku.flawless': (v) => isObject(v) && allCounts(v),
   'hoardoku.hoard': (v) => isObject(v) && isCount(v.worth) && isObject(v.counts)
     && Object.values(v.counts).every((c) => isCount(c) || (Array.isArray(c) && c.every((n) => n === null || isCount(n)))),
+  'hoardoku.notebook': (v) => isObject(v) && isObject(v.chapters) && Object.values(v.chapters).every((c) => isObject(c) && allCounts(c)),
   'hoardoku.settings': isObject,
   'hoardoku.audio': isObject,
   'hoardoku.won': Array.isArray,

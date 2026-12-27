@@ -144,3 +144,7 @@ export function addToHoard(finds, worth) {
   write('hoard', hoard);
   return hoard;
 }
+
+/* The secret notebook: found or not, and per chapter { seals, first, best }. Nothing else in the game reads it. */
+export const getNotebook = () => ({ found: false, chapters: {}, ...read('notebook', {}) });
+export const saveNotebook = (notebook) => write('notebook', notebook);
