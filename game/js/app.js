@@ -12,6 +12,7 @@ import {
 import { drawSeaChart, signUrl } from './seachart.js';
 import { makeBackup, readBackup, restoreBackup } from './backup.js';
 import { describeRun } from './challenge.js';
+import { kindsToShow, progressOf, stillMissing } from './progress.js';
 import * as store from './store.js';
 
 const LIVES = 3;
@@ -816,6 +817,7 @@ function win() {
   const fast = store.settings.performance;
   const mistakes = done.cells.filter((c) => c === SKULL).length;
   const learning = done.mode === 'tutorial';
+  if (!learning) store.recordStats({ size, difficulty, won: true, timed: done.attempt === 1, timeMs: done.timeMs, mistakes, hints: done.hintsUsed });
   const { best, previous, isRecord } = store.recordWin(size, difficulty, done.timeMs, done.attempt === 1 && !learning);
   const flawless = learning || done.attempt > 1 ? store.getFlawless() : store.recordFlawless(!mistakes && !done.hintsUsed);
   const news = []; // what else this map brought
@@ -995,6 +997,8 @@ function lose() {
   const done = finish();
   const target = done.meta?.target;
   store.recordFlawless(false);
+  const { size, difficulty } = done.level;
+  store.recordStats({ size, difficulty, won: false, timed: done.attempt === 1, mistakes: done.cells.filter((c) => c === SKULL).length, hints: done.hintsUsed });
   $('lose-reason').textContent = done.special === 'cursed' ? 'One wrong dig was all it took, and the crew has fled.' : 'That was the last coin, and the crew has turned back without the treasure.';
   const found = Object.keys(done.finds).length;
   $('lose-title').textContent = done.special === 'cursed' ? 'The curse struck' : 'Out of coins';
@@ -1372,25 +1376,125 @@ function resume() {
 /* Dialogs and buttons                                                 */
 /* ------------------------------------------------------------------ */
 
+let logView = 'best'; // what the log shows: best, average, digs or progress
+
+/** A date like "27 Dec 2026" from "2026-12-27". */
+function dayAndYear(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/* Getting better: a chart of the times, for one kind of map or all of them */
+const PROGRESS_INFO = 'Your later maps against your earlier ones of the same kind, first tries only.';
+let progressKind = ''; // empty for all kinds
+
+const kindName = (kind) => {
+  const [size, ...rest] = kind.split('-');
+  return `${size}×${size} ${rest.join(' ')}`;
+};
+
+function renderProgress() {
+  const runs = store.getRuns();
+  const kinds = kindsToShow(runs);
+  if (!kinds.includes(progressKind)) progressKind = '';
+  $('progress-kind').hidden = $('progress-chart').hidden = !kinds.length;
+  if (!kinds.length) {
+    const n = stillMissing(runs);
+    $('progress-text').textContent = `Win ${n} more ${n === 1 ? 'map' : 'maps'} of one size and difficulty at the first try, and your progress shows here.`;
+    return;
+  }
+  $('progress-kind').replaceChildren(new Option('All kinds of map', ''), ...kinds.map((kind) => new Option(kindName(kind), kind)));
+  $('progress-kind').value = progressKind;
+
+  const { points, line, faster, digs } = progressOf(runs, progressKind || null);
+  const percent = Math.round(Math.abs(faster) * 100);
+  const [before, now] = digs.map((d) => d.toFixed(1));
+  $('progress-text').innerHTML = `<b>${percent < 3 ? 'As fast as before' : `${percent}% ${faster > 0 ? 'faster' : 'slower'}`}</b>`
+    + `<span>${before === now ? `${now} wrong digs per map, as before` : `Wrong digs per map: ${before} before, ${now} now`}</span>`;
+
+  // One very slow map must not flatten all the others, so it is drawn at the edge.
+  const values = points.map((p) => p.value);
+  const middle = [...values].sort((a, b) => a - b)[values.length >> 1];
+  const top = Math.max(...line, Math.min(Math.max(...values), middle * 2)) * 1.05;
+  const low = Math.min(...values) * 0.9;
+  const x = (i) => ((i + 0.5) / points.length) * 100;
+  const y = (value) => (1 - (Math.min(value, top) - low) / (top - low)) * 100;
+  const dots = values.map((v, i) => `M${x(i).toFixed(2)} ${y(v).toFixed(2)}h0`).join('');
+  const curve = line.map((v, i) => `${x(i).toFixed(2)} ${y(v).toFixed(2)}`).join('L');
+  $('progress-plot').innerHTML = `<path class="dots" d="${dots}"/><path class="curve" d="M${curve}"/><path class="picked" d=""/>`;
+  $('progress-top').textContent = progressKind ? formatTime(top) : 'slower';
+  $('progress-low').textContent = progressKind ? formatTime(low) : 'faster';
+  const caption = `${points.length} maps, the newest on the right`;
+  $('progress-caption').textContent = caption;
+  $('progress-plot').setAttribute('aria-label', `Times of ${points.length} maps, oldest first: ${percent < 3 ? 'about the same' : `${percent}% ${faster > 0 ? 'shorter' : 'longer'}`} in the later half`);
+
+  // Touching the chart names the map under the finger.
+  $('progress-chart').onpointermove = $('progress-chart').onpointerdown = ({ clientX }) => {
+    const { left, width } = $('progress-plot').getBoundingClientRect();
+    const i = Math.max(0, Math.min(points.length - 1, Math.floor(((clientX - left) / width) * points.length)));
+    const { kind, ms, mistakes, at } = points[i];
+    $('progress-plot').querySelector('.picked').setAttribute('d', `M${x(i)} ${y(values[i])}h0`);
+    $('progress-caption').textContent = `${kindName(kind)}: ${formatTime(ms)}, ${mistakes} wrong, ${new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+  };
+  $('progress-chart').onpointerleave = () => {
+    $('progress-plot').querySelector('.picked').setAttribute('d', '');
+    $('progress-caption').textContent = caption;
+  };
+}
+$('progress-kind').onchange = ({ target }) => {
+  progressKind = target.value;
+  renderProgress();
+};
+
 function renderLog() {
   const bests = store.getBests();
+  const stats = store.getStats();
+  const cell = (key) => {
+    const kind = stats.kinds[key];
+    if (logView === 'best') return bests[key] ? formatTime(bests[key]) : '·';
+    if (logView === 'average') return kind?.timed ? formatTime(kind.ms / kind.timed) : '·';
+    return kind ? (kind.mistakes / (kind.won + kind.lost)).toFixed(1) : '·';
+  };
+  // The same rows in every view, so that nothing jumps.
+  const known = (n) => DIFFICULTIES.some((d) => bests[`${n}-${d}`] || stats.kinds[`${n}-${d}`]);
   const head = `<tr><th></th>${DIFFICULTIES.map((d) => `<th scope="col">${capital(d)}</th>`).join('')}</tr>`;
-  const rows = [...SIZES, ...ULTRA_SIZES].filter((n) => DIFFICULTIES.some((d) => bests[`${n}-${d}`])).map((n) => {
-    const times = DIFFICULTIES.map((d) => (bests[`${n}-${d}`] ? formatTime(bests[`${n}-${d}`]) : '·'));
-    return `<tr><th scope="row">${n}×${n}</th>${times.map((t) => `<td>${t}</td>`).join('')}</tr>`;
-  });
-  $('log-table').innerHTML = rows.length ? head + rows.join('') : '<tr><td class="none">Your best time for every size and level will stand here.</td></tr>';
+  const rows = [...SIZES, ...ULTRA_SIZES].filter(known)
+    .map((n) => `<tr><th scope="row">${n}×${n}</th>${DIFFICULTIES.map((d) => `<td>${cell(`${n}-${d}`)}</td>`).join('')}</tr>`);
+  $('log-table').innerHTML = rows.length ? head + rows.join('') : '<tr><td class="none">Your times and wrong digs for every size and level will stand here.</td></tr>';
+  $('log-views').hidden = !rows.length;
+  $('log-table').hidden = logView === 'progress';
+  $('log-progress').hidden = logView !== 'progress';
+  if (logView === 'progress') renderProgress();
+  for (const button of $('log-views').children) button.setAttribute('aria-pressed', button.dataset.times === logView);
+
   const wins = store.getWins();
-  $('log-info').textContent = wins
-    ? 'Best times count first tries only. Everything is kept on this device.'
-    : 'No hoards found yet. Everything is kept on this device.';
-  if (store.cannotSave()) $('log-info').textContent = 'This browser blocks saving. Your progress will be lost when you close it.';
-  const voyage = store.getVoyage();
   const flawless = store.getFlawless();
-  $('log-stats').innerHTML = [[wins, wins === 1 ? 'hoard' : 'hoards'], [starTotal(), 'stars'], [flawless.total, 'flawless'], [flawless.best, 'best run']]
-    .map(([n, text]) => `<li><b>${n}</b>${text}</li>`)
-    .join('');
+  const sum = store.sumStats(stats);
+  const maps = sum.won + sum.lost;
+  const since = stats.since ? `since ${dayAndYear(stats.since)}` : '';
+  $('log-info').textContent = store.cannotSave() ? 'This browser blocks saving. Your progress will be lost when you close it.'
+    : !rows.length ? `${wins ? '' : 'No hoards found yet. '}Everything is kept on this device.`
+    : !maps ? 'Averages and wrong digs are counted from your next map on.'
+    : logView === 'progress' ? PROGRESS_INFO
+    : logView === 'average' ? `Average time of maps won at the first try${since && `, ${since}`}.`
+    : logView === 'digs' ? `Wrong digs per map, won or lost${since && `, ${since}`}. Hints used: ${sum.hints}.`
+    : since ? `First tries only. Averages and wrong digs count ${since}.`
+    : 'Best times count first tries only. Everything is kept on this device.';
+
+  $('log-stats').innerHTML = [
+    [wins, wins === 1 ? 'hoard' : 'hoards'], [starTotal(), 'stars'], [flawless.total, 'flawless'], [flawless.best, 'best run'],
+    [sum.timed ? formatTime(sum.ms / sum.timed) : '·', 'avg. time'],
+    [maps ? sum.mistakes : '·', sum.mistakes === 1 ? 'wrong dig' : 'wrong digs'],
+    [maps ? (sum.mistakes / maps).toFixed(1) : '·', 'per map'],
+    [maps ? `${Math.floor((sum.won / maps) * 100)}%` : '·', 'maps won'],
+  ].map(([n, text]) => `<li><b>${n}</b>${text}</li>`).join('');
 }
+$('log-views').onclick = ({ target }) => {
+  const view = target.closest('button')?.dataset.times;
+  if (!view) return;
+  logView = view;
+  renderLog();
+};
 
 function renderRuleDemo() {
   const map = 'aabbabbbcccdccdd'; // a solved 4 x 4 map

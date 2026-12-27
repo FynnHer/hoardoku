@@ -9,6 +9,14 @@ await page.goto(url);
 await page.evaluate(() => {
   localStorage.setItem('hoardoku.wins', '20');
   localStorage.setItem('hoardoku.seenRules', 'true');
+  // A full log: every kind of map played.
+  const kinds = [6, 7, 8, 9, 10, 12, 14].flatMap((n) => ['easy', 'medium', 'hard', 'expert'].map((d) => `${n}-${d}`));
+  const each = (value) => Object.fromEntries(kinds.map((kind) => [kind, value]));
+  localStorage.setItem('hoardoku.bests', JSON.stringify(each(1_505_000)));
+  localStorage.setItem('hoardoku.stats', JSON.stringify({ since: '2026-12-27', kinds: each({ won: 90, lost: 9, timed: 80, ms: 140_000_000, mistakes: 120, hints: 80 }) }));
+  // Forty maps of two kinds, solved faster and faster.
+  localStorage.setItem('hoardoku.runs', JSON.stringify(Array.from({ length: 40 }, (_, i) =>
+    [1.798e12 + i * 4e7, i % 3 ? '8-easy' : '12-expert', (i % 3 ? 2e5 : 9e5) * (1.3 - i / 60 + (i * 7 % 5) / 12), (i * 3) % 4 > i / 14 ? 2 : 0])));
 });
 await page.reload();
 await page.locator('#sail').tap();
@@ -33,6 +41,13 @@ for (const [width, height] of SCREENS) {
     const out = await spill();
     if (out.length) console.log(`  ${tab} at ${name} spills: ${out}`), (process.exitCode = 1);
     await shot(`10-${name}-${tab}`);
+    if (tab !== 'log') continue;
+    for (const view of ['average', 'digs', 'progress', 'best']) {
+      await page.locator(`[data-times="${view}"]`).click();
+      const over = await spill();
+      await shot(`10-${name}-log-${view}`);
+      if (over.length) console.log(`  log, ${view}, at ${name} spills: ${over}`), (process.exitCode = 1);
+    }
   }
   await page.locator('#sail').click();
   await ready();
