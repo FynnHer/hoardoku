@@ -10,7 +10,7 @@ const PHONES = [[320, 568], [375, 667], [375, 812], [390, 664], [390, 844], [393
 
 const positions = () => page.evaluate(() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(); };
-  const parts = ['#sea-chart', '#view-play .island', '#stops', '#sail', '#open-custom', '.tabs'].map((s) => `${s} ${box(document.querySelector(s))}`);
+  const parts = ['#sea-chart', '#view-play .island', '#stops', '#sail', '#view-play .pair', '.tabs'].map((s) => `${s} ${box(document.querySelector(s))}`);
   const islands = [...document.querySelectorAll('#sea-chart .spots button')].slice(0, 8).map((b, i) => `island ${i} ${box(b)}`);
   const story = document.querySelector('#island-text');
   if (story.offsetHeight && story.scrollHeight > story.clientHeight + 1) parts.push(`story cut: ${story.textContent}`);

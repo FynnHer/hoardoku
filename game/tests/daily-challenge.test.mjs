@@ -60,6 +60,14 @@ test('links round-trip under a project path, and bad links are refused', () => {
   assert.equal(readChallenge(url.replace('83500', '-5')).run, null);
 });
 
+test('ultra hard mode travels in the link, with and without a time', () => {
+  const spec = { size: 8, difficulty: 'hard', seed: 'K3X9', blind: true };
+  const url = challengeUrl('https://fynnher.github.io/hoardoku/', spec, run(83500));
+  assert.match(url, /#level=1-8-hard-K3X9&blind=1&t=83500$/);
+  assert.deepEqual(readChallenge(url), { spec, run: run(83500) });
+  assert.deepEqual(readChallenge(challengeUrl(url, spec)), { spec, run: null });
+});
+
 test('retries travel in the link and never beat a first try', () => {
   const spec = { size: 8, difficulty: 'hard', seed: 'K3X9' };
   const url = challengeUrl('https://fynnher.github.io/hoardoku/', spec, run(83500, 2, 1, 3));

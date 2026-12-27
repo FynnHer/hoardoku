@@ -4,7 +4,7 @@ import { challengeUrl, readChallenge, readPastedChallenge, formatTime, describeR
 import { drawCard } from './card.js';
 import { startLevel, onWin, onEvent } from './hooks.js';
 import { formatLevelCode, randomSeed } from './generator.js';
-import { findSave, getWins } from './store.js';
+import { findSave, getWins, saveKey } from './store.js';
 
 const log = createDailyLog({
   getItem: (k) => localStorage.getItem(k),
@@ -26,7 +26,7 @@ function el(tag, props = {}, ...children) {
 }
 
 const slot = (name) => document.querySelector(`[data-slot="${name}"]`);
-const describe = ({ size, difficulty }) => `${size} × ${size}, ${difficulty}`;
+const describe = ({ size, difficulty, blind }) => `${blind ? 'Ultra hard, ' : ''}${size} × ${size}, ${difficulty}`;
 const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 function niceDate(key) {
@@ -34,7 +34,7 @@ function niceDate(key) {
   return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 }
 
-const savedGame = (spec) => findSave(formatLevelCode(spec));
+const savedGame = (spec) => findSave(saveKey({ level: { code: formatLevelCode(spec) }, blind: spec.blind }));
 
 function play(spec, target = null) {
   const daily = dailyDateOf(spec);
@@ -128,7 +128,7 @@ function challengeCard() {
   const daily = dailyDateOf(spec);
   return el('section', { className: 'social-card social-challenge' },
     el('h2', { textContent: 'You have been challenged' }),
-    el('p', { textContent: `${daily ? `Treasure of the day, ${niceDate(daily)}: ` : ''}${describe(spec)}.${run ? ` Time to beat: ${describeRun(run)}.` : ''}` }),
+    el('p', { textContent: `${daily ? `Treasure of the day, ${niceDate(daily)}: ` : ''}${describe(spec)}.${spec.blind ? ' No crosses, no hints, and one wrong dig ends it.' : ''}${run ? ` Time to beat: ${describeRun(run)}.` : ''}` }),
     coinsLine(spec),
     el('div', { className: 'social-row' },
       el('button', { type: 'button', className: 'social-button', textContent: continueLabel(spec) ?? 'Accept', onclick: () => play(spec, run) }),
@@ -256,8 +256,8 @@ function renderHome() {
   monthSheet?.replaceChildren(...monthView(shownDay));
 }
 
-function renderWin({ finds, title, size, difficulty, seed, meta, timeMs, attempt, mistakes, hintsUsed }) {
-  const spec = { size, difficulty, seed };
+function renderWin({ finds, title, size, difficulty, seed, meta, timeMs, attempt, mistakes, hintsUsed, blind }) {
+  const spec = { size, difficulty, seed, blind };
   const run = { ms: timeMs, tries: attempt, mistakes, hints: hintsUsed };
   const lines = [];
   let shared = run;

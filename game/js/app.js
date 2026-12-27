@@ -100,7 +100,8 @@ function renderSetup() {
   chips($('sizes'), SIZES, 'size', sizeLabel);
   chips($('ultra-sizes'), ULTRA_SIZES, 'size', sizeLabel);
   chips($('difficulties'), DIFFICULTIES, 'difficulty', capital);
-  const best = store.getBests()[`${choice.size}-${choice.difficulty}`];
+  $('blind').checked = Boolean(choice.blind);
+  const best = store.getBests()[store.kindKey(choice)];
   const field = (Math.min(innerWidth, 604) - 30) / choice.size;
   $('setup-note').textContent = (field < 26 ? 'Its fields are very small on this screen. ' : '') + DIFFICULTY_NOTES[choice.difficulty] + (best ? ` Your best: ${formatTime(best)}.` : '');
   $('start').textContent = `Play ${choice.size}×${choice.size}, ${choice.difficulty}`;
@@ -138,17 +139,20 @@ function showHome() {
   newcomer = store.getVoyage().done === 0 && !saves.some((s) => s.stage === 0);
   wearTable(homeLook());
   renderVoyage();
-  // The main button already continues a map of the voyage, this one is for all others.
-  const other = saves.find((s) => s.stage === undefined || s.stage !== stage);
-  $('continue').hidden = !other;
-  if (other) {
-    const { size, difficulty } = other.level;
-    $('continue-info').textContent = `${other.title || `${size}×${size} ${difficulty}`}, ${formatTime(other.timeMs)}`;
-    $('continue').onclick = () => openGame({ ...other.level, mode: other.mode, title: other.title, meta: other.meta, stage: other.stage });
-  }
+  renderContinue();
   renderSetup();
   renderHoard();
   renderLog();
+}
+
+/** The main button already continues a map of the voyage, this one is for all others. */
+function renderContinue() {
+  const other = store.getSaves().find((s) => !isNext(s));
+  $('continue').hidden = !other;
+  if (!other) return;
+  const { size, difficulty } = other.level;
+  $('continue-info').textContent = `${other.blind ? 'Ultra hard, ' : ''}${other.title || `${size}×${size} ${difficulty}`}, ${formatTime(other.timeMs)}`;
+  $('continue').onclick = () => openGame({ ...other.level, mode: other.mode, title: other.title, meta: other.meta, stage: other.stage, blind: other.blind });
 }
 
 let newcomer = false;
@@ -327,7 +331,10 @@ function renderVoyage() {
   );
   const saved = savedStage();
   const map = atSea ? sea ??= planSea() : mapOf(stage);
-  const kind = `${map.special ? `${SPECIALS[map.special].name}, ` : ''}${map.size}×${map.size} ${map.difficulty}`;
+  $('sea-blind').hidden = !atSea;
+  $('sea-blind').setAttribute('aria-pressed', seaBlind());
+  $('sea-blind').querySelector('small').textContent = seaBlind() ? 'On' : 'Off';
+  const kind = `${atSea && seaBlind() ? 'Ultra hard, ' : ''}${map.special ? `${SPECIALS[map.special].name}, ` : ''}${map.size}×${map.size} ${map.difficulty}`;
   $('sail').querySelector('b').textContent = newcomer ? 'Dig your first treasure' : saved ? 'Sail on' : atSea ? 'To the open sea' : 'Set sail';
   $('sail').querySelector('small').textContent = newcomer
     ? 'A short map that shows you how'
@@ -336,7 +343,11 @@ function renderVoyage() {
   renderChart();
 }
 
-const savedStage = () => store.getSaves().find((s) => s.stage === stage);
+/** The open sea can be sailed in ultra hard mode as a whole. */
+const seaBlind = () => Boolean(choice.seaBlind);
+/** Whether a saved map is the one that the main button opens. */
+const isNext = (s) => s.stage === stage && (stage < TOTAL_MAPS || Boolean(s.blind) === seaBlind());
+const savedStage = () => store.getSaves().find(isNext);
 
 /* The open sea, after the last island: any kind of map, sometimes special. */
 
@@ -357,11 +368,11 @@ const starTotal = () => allStars(store.getVoyage()) + store.getSea().stars.reduc
 function sail() {
   if (newcomer) return openGame(FIRST_MAP);
   const saved = savedStage();
-  if (saved) return openGame({ ...saved.level, mode: saved.mode, title: saved.title, stage });
+  if (saved) return openGame({ ...saved.level, mode: saved.mode, title: saved.title, stage, blind: saved.blind });
   if (stage < TOTAL_MAPS) return openGame({ ...mapOf(stage), stage, title: stageTitle(stage) });
   const map = sea ?? planSea();
   sea = null;
-  return openGame({ ...map, stage: TOTAL_MAPS, title: map.special ? SPECIALS[map.special].name : `Open sea, ${map.size}×${map.size}` });
+  return openGame({ ...map, stage: TOTAL_MAPS, blind: seaBlind(), title: map.special ? SPECIALS[map.special].name : `Open sea, ${map.size}×${map.size}` });
 }
 
 /* ------------------------------------------------------------------ */
@@ -396,7 +407,7 @@ async function openGame(options) {
 }
 
 /** Without a seed this is a new random map. */
-async function play({ size, difficulty, seed, mode = 'free', title = '', meta = null, special = null, stage: onVoyage }) {
+async function play({ size, difficulty, seed, mode = 'free', title = '', meta = null, special = null, stage: onVoyage, blind = false }) {
   stopGame();
   emitEvent('start', { size, difficulty, special });
   const ticket = ++opening;
@@ -408,12 +419,12 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
   $('tracker').replaceChildren();
   $('lives').replaceChildren();
   digging = false;
-  dress(special, onVoyage);
+  dress(special, onVoyage, blind);
   say('');
   renderTools();
   cover(size > 10 ? 'This one takes a while to draw…' : 'Unrolling your map…', false);
 
-  const saved = seed && store.findSave(formatLevelCode({ size, difficulty, seed }));
+  const saved = seed && store.findSave(store.saveKey({ level: { code: formatLevelCode({ size, difficulty, seed }) }, blind }));
   const level = saved ? saved.level : await (seed ? getLevel({ size, difficulty, seed }) : takeNext(size, difficulty));
   if (ticket !== opening) return;
 
@@ -423,15 +434,15 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
     history: [],
     finds: {}, // cell: what was dug up there
     special,
-    lives: coinsFor(special, onVoyage),
+    lives: coinsFor(special, onVoyage, blind),
     hintsUsed: 0,
     timeMs: 0,
     attempt: store.triesOf(level.code) + 1,
   };
-  Object.assign(game, { mode, title, meta: meta ?? saved?.meta ?? null, stage: onVoyage });
+  Object.assign(game, { mode, title, meta: meta ?? saved?.meta ?? null, stage: onVoyage, blind });
   const rule = mode === 'tutorial' ? null : ruleOf(onVoyage);
   if (!saved && rule?.shown) digFirst();
-  dress(game.special, onVoyage);
+  dress(game.special, onVoyage, blind);
 
   board.show(level, { letters: store.settings.letters, flat: store.settings.performance });
   game.cells.forEach((state, a) => state !== EMPTY && board.paint(a, state));
@@ -442,9 +453,9 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
   save();
   board.focus();
   if (!saved && (game.special || rule)) {
-    say(game.special ? SPECIALS[game.special].text : rule.text);
+    say((game.special ? SPECIALS[game.special].text : rule.text) + (blind ? ' Ultra hard: no crosses, no hints, one coin.' : ''));
     $('game').classList.add('arrive');
-  }
+  } else if (!saved && blind) say(`No crosses, no hints, and one wrong dig ends it. ${HOW_TO_DIG}`);
   if (mode === 'tutorial') {
     store.markRulesSeen();
     guide();
@@ -454,7 +465,7 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
   }
 }
 
-const coinsFor = (special, onVoyage) => (special === 'cursed' ? 1 : ruleOf(onVoyage)?.coins ?? LIVES);
+const coinsFor = (special, onVoyage, blind) => (blind || special === 'cursed' ? 1 : ruleOf(onVoyage)?.coins ?? LIVES);
 
 /** On Palm Haven, a map starts with one treasure already dug. */
 function digFirst() {
@@ -466,14 +477,14 @@ function digFirst() {
 }
 
 /** Special maps and islands look the part, and say all the time what is different. */
-function dress(special, onVoyage) {
+function dress(special, onVoyage, blind) {
   const island = onVoyage < TOTAL_MAPS ? ISLANDS[placeOf(onVoyage).island] : null;
   const rule = game?.mode === 'tutorial' ? null : ruleOf(onVoyage);
-  $('game').dataset.special = special ?? '';
+  $('game').dataset.special = special ?? (blind ? 'blind' : '');
   $('game').classList.remove('arrive', 'lifted');
   $('game').style.setProperty('--sign', island ? signUrl(island.sign, '#120804') : 'none');
   $('game').style.setProperty('--sign-light', island ? signUrl(island.sign, '#c89a62') : 'none');
-  const text = special ? SPECIALS[special].badge : rule?.badge ?? '';
+  const text = blind ? (special ? `${SPECIALS[special].name}, ultra hard` : 'Ultra hard: one coin, no crosses') : special ? SPECIALS[special].badge : rule?.badge ?? '';
   $('badge').hidden = !text;
   $('badge').textContent = text;
   wearTable(island?.look);
@@ -493,7 +504,9 @@ function stopGame() {
     save();
     // A map without a single move is not worth coming back to. Timed maps keep their clock.
     const timed = game.mode === 'daily' || game.mode === 'challenge';
-    if (!timed && !game.history.length && !game.hintsUsed) store.dropSave(game.level.code);
+    // Without crosses there is no history, so digs count as moves there.
+    const moved = game.history.length || game.hintsUsed || (game.blind && game.cells.some((state) => state !== EMPTY));
+    if (!timed && !moved) store.dropSave(store.saveKey(game));
     store.setOpenMap(null);
   }
   game = null;
@@ -545,6 +558,10 @@ function tap(a, now = performance.now()) {
     tryDig(a);
     return;
   }
+  if (game.blind) {
+    aim(a, now);
+    return;
+  }
   // Two quick taps on a cross only take it away and put it back. They never dig.
   const backAgain = lastTap.crossed === a && now - lastTap.at < DOUBLE_TAP_MS;
   const crossed = game.cells[a] === MARK;
@@ -559,11 +576,33 @@ function tap(a, now = performance.now()) {
   if (backAgain && game.mode !== 'tutorial') say('A cross protects a field. Tap once to remove it, then double tap to dig.');
 }
 
+const HOW_TO_DIG = 'Double tap a field to dig, or hold it.';
+
+/** Ultra hard mode: the first tap only shows which field a second one would dig. */
+let reminder = 0;
+function aim(a, now) {
+  lastTap = { cell: a, crossed: -1, at: now };
+  if (game.cells[a] === SKULL) say('You dug here and found nothing. The red cross stays, so you remember.');
+  if (game.cells[a] > MARK) return;
+  board.shake(a, 'aim');
+  emitEvent('tap');
+  remind();
+}
+
+/** Says why no cross appears, once it is clear that no second tap follows. */
+function remind() {
+  clearTimeout(reminder);
+  reminder = setTimeout(() => {
+    if (canPlay() && game.blind) say(`No crosses in ultra hard. ${HOW_TO_DIG}`);
+  }, DOUBLE_TAP_MS);
+}
+
 function tryDig(a) {
+  clearTimeout(reminder);
   if (!canPlay() || game.cells[a] > MARK) return;
   if (knownEmpty(a)) {
-    change([[a, MARK]]);
-    board.shake(a, 'nudge');
+    if (!game.blind) change([[a, MARK]]);
+    board.shake(a, game.blind ? 'aim' : 'nudge');
     emitEvent('blocked');
     say('A treasure you found already rules this field out.');
   } else {
@@ -574,6 +613,13 @@ function tryDig(a) {
 
 function stroke(a, value, first) {
   if (!canPlay()) return;
+  if (game.blind) {
+    if (first) {
+      forgetTap();
+      remind();
+    }
+    return;
+  }
   if (first) {
     forgetTap();
     game.history.push([]);
@@ -586,7 +632,7 @@ function stroke(a, value, first) {
 }
 
 function undo() {
-  if (!canPlay()) return;
+  if (!canPlay() || game.blind) return;
   forgetTap();
   let entries = [];
   while (game.history.length && !entries.length) entries = undoable(game.history.pop());
@@ -656,7 +702,7 @@ function dig(a) {
     sayFind(find, isNew);
     emitEvent('treasure', { kind: sound, rare: rarity > 1, name: id });
   }
-  if (store.settings.autoCross) {
+  if (store.settings.autoCross && !game.blind) {
     const rest = change(ruledOutBy(a).filter((b) => game.cells[b] === EMPTY).map((b) => [b, MARK]));
     if (rest.length) game.history.push(rest);
   }
@@ -684,7 +730,7 @@ function ruledOutBy(a) {
 /* Hints */
 
 function hint() {
-  if (!canPlay()) return;
+  if (!canPlay() || game.blind) return;
   forgetTap();
   if (game.pendingHint) {
     applyHint();
@@ -801,7 +847,7 @@ function guide() {
 function finish() {
   stopClock();
   store.setOpenMap(null);
-  store.dropSave(game.level.code);
+  store.dropSave(store.saveKey(game));
   store.addTry(game.level.code);
   const done = game;
   game = null;
@@ -817,13 +863,14 @@ function win() {
   const fast = store.settings.performance;
   const mistakes = done.cells.filter((c) => c === SKULL).length;
   const learning = done.mode === 'tutorial';
-  if (!learning) store.recordStats({ size, difficulty, won: true, timed: done.attempt === 1, timeMs: done.timeMs, mistakes, hints: done.hintsUsed });
-  const { best, previous, isRecord } = store.recordWin(size, difficulty, done.timeMs, done.attempt === 1 && !learning);
+  const kind = { size, difficulty, blind: done.blind };
+  if (!learning) store.recordStats(kind, { won: true, timed: done.attempt === 1, timeMs: done.timeMs, mistakes, hints: done.hintsUsed });
+  const { best, previous, isRecord } = store.recordWin(kind, done.timeMs, done.attempt === 1 && !learning);
   const flawless = learning || done.attempt > 1 ? store.getFlawless() : store.recordFlawless(!mistakes && !done.hintsUsed);
   const news = []; // what else this map brought
 
   $('win-time').textContent = formatTime(done.timeMs, fast);
-  let info = `${capital(`${size}×${size} ${difficulty}`)}. `;
+  let info = `${done.blind ? 'Ultra hard, ' : ''}${size}×${size} ${difficulty}. `;
   if (learning) info = 'You know all the rules now.';
   else if (isRecord) info += previous ? `New best time, ${formatTime(previous)} before.` : 'Your first best time for this kind of map.';
   else if (done.attempt > 1) info += 'You played this map before, so this time is not a record.';
@@ -886,7 +933,7 @@ function win() {
       Object.assign(choice, up);
       store.setChoice(choice);
       closeResult();
-      openGame({ ...up, mode: 'custom' });
+      openGame({ ...up, mode: 'custom', blind: done.blind });
     };
   }
   if (!fast) board.celebrate();
@@ -934,12 +981,12 @@ function closeResult() {
 }
 
 /** What comes after a map, on both result sheets. The next map is prepared right away. */
-function setNextButton({ level: { size, difficulty }, mode, stage: from }, islandDone = null) {
+function setNextButton({ level: { size, difficulty }, mode, stage: from, blind }, islandDone = null) {
   let label = 'Next map';
   let go;
   if (mode === 'custom') {
     prepareNext(size, difficulty);
-    go = () => openGame({ size, difficulty, mode });
+    go = () => openGame({ size, difficulty, mode, blind });
   } else {
     newcomer = false;
     const { done } = store.getVoyage();
@@ -979,9 +1026,9 @@ function setNextButton({ level: { size, difficulty }, mode, stage: from }, islan
 
 function resultOf(done) {
   const { code, size, difficulty, seed } = done.level;
-  const { mode, meta, timeMs, hintsUsed, attempt } = done;
+  const { mode, meta, timeMs, hintsUsed, attempt, blind } = done;
   const finds = Object.values(done.finds).map((find) => keyOf(find).join(''));
-  return { finds, title: done.title, code, size, difficulty, seed, mode, meta, timeMs, hintsUsed, mistakes: done.cells.filter((c) => c === SKULL).length, attempt };
+  return { finds, title: done.title, code, size, difficulty, seed, mode, meta, timeMs, hintsUsed, mistakes: done.cells.filter((c) => c === SKULL).length, attempt, blind };
 }
 
 /** The next step up from a kind of map, or null at the very top. */
@@ -998,8 +1045,8 @@ function lose() {
   const target = done.meta?.target;
   store.recordFlawless(false);
   const { size, difficulty } = done.level;
-  store.recordStats({ size, difficulty, won: false, timed: done.attempt === 1, mistakes: done.cells.filter((c) => c === SKULL).length, hints: done.hintsUsed });
-  $('lose-reason').textContent = done.special === 'cursed' ? 'One wrong dig was all it took, and the crew has fled.' : 'That was the last coin, and the crew has turned back without the treasure.';
+  store.recordStats({ size, difficulty, blind: done.blind }, { won: false, timed: done.attempt === 1, mistakes: done.cells.filter((c) => c === SKULL).length, hints: done.hintsUsed });
+  $('lose-reason').textContent = done.special === 'cursed' || done.blind ? 'One wrong dig was all it took, and the crew has fled.' : 'That was the last coin, and the crew has turned back without the treasure.';
   const found = Object.keys(done.finds).length;
   $('lose-title').textContent = done.special === 'cursed' ? 'The curse struck' : 'Out of coins';
   $('lose-found').textContent = found ? `You had found ${found} of ${done.level.size} treasures.` : '';
@@ -1008,7 +1055,7 @@ function lose() {
   announceLoss(resultOf(done));
   $('lose-retry').onclick = () => {
     $('lose').close();
-    openGame({ ...done.level, mode: done.mode, title: done.title, meta: done.meta, special: done.special, stage: done.stage });
+    openGame({ ...done.level, mode: done.mode, title: done.title, meta: done.meta, special: done.special, stage: done.stage, blind: done.blind });
   };
   setNextButton(done);
   const ticket = opening;
@@ -1222,7 +1269,7 @@ function renderStatus() {
     const find = game.finds[found.get(g)];
     slot.innerHTML = found.has(g) ? (!plain && find && drawingOf(find)) || sprite('chest0') : '';
   });
-  const coins = coinsFor(game.special, game.stage);
+  const coins = coinsFor(game.special, game.stage, game.blind);
   $('lives').innerHTML = Array.from(
     { length: coins },
     (_, i) => `<b class="${i < game.lives ? '' : 'lost'}">${sprite('coin0')}</b>`,
@@ -1239,6 +1286,7 @@ function renderTools() {
 function renderToolsFor(g) {
   const live = g !== null && g === game && clockStart !== null;
   const left = Math.max(0, HINTS - (g?.hintsUsed ?? 0));
+  for (const id of ['undo', 'clear', 'hint']) $(id).hidden = Boolean(g?.blind);
   $('undo').disabled = !live || !g.history.some((h) => undoable(h).length);
   $('clear').disabled = !live || !g.cells.includes(MARK);
   $('hint').disabled = !live;
@@ -1275,7 +1323,7 @@ const LESSONS = {
 };
 
 function teach() {
-  if (!game || !(game.stage > 0) || !cellsWith(CHEST).length) return;
+  if (!game || game.blind || !(game.stage > 0) || !cellsWith(CHEST).length) return;
   const { size, regions } = game.level;
   if (cellsWith(MARK).some(treasureAt)) return;
   const step = nextStep(size, regions, cellsWith(CHEST), [...cellsWith(MARK), ...cellsWith(SKULL)]);
@@ -1290,7 +1338,7 @@ function teach() {
 function save() {
   if (!game) return;
   syncClock();
-  store.setOpenMap(game.level.code);
+  store.setOpenMap(store.saveKey(game));
   store.putSave({ ...game, history: game.history.filter((h) => h.length).slice(-60) });
 }
 
@@ -1398,8 +1446,8 @@ const PROGRESS_INFO = 'Your later maps against your earlier ones of the same kin
 let progressKind = ''; // empty for all kinds
 
 const kindName = (kind) => {
-  const [size, ...rest] = kind.split('-');
-  return `${size}×${size} ${rest.join(' ')}`;
+  const [size, difficulty, blind] = kind.split('-');
+  return `${blind ? 'Ultra hard, ' : ''}${size}×${size} ${difficulty}`;
 };
 
 function renderProgress() {
@@ -1455,6 +1503,8 @@ $('progress-kind').onchange = ({ target }) => {
   renderProgress();
 };
 
+let logBlind = false; // the table shows normal maps or those in ultra hard mode, never both together
+
 function renderLog() {
   const bests = store.getBests();
   const stats = store.getStats();
@@ -1464,11 +1514,18 @@ function renderLog() {
     if (logView === 'average') return kind?.timed ? formatTime(kind.ms / kind.timed) : '·';
     return kind ? (kind.mistakes / (kind.won + kind.lost)).toFixed(1) : '·';
   };
+  const played = [...Object.keys(bests), ...Object.keys(stats.kinds)];
+  const isBlind = (key) => key.endsWith('-blind');
+  if (!played.some(isBlind)) logBlind = false;
+  else if (played.every(isBlind)) logBlind = true;
+  const both = played.some(isBlind) && !played.every(isBlind);
+  const key = (size, difficulty) => store.kindKey({ size, difficulty, blind: logBlind });
   // The same rows in every view, so that nothing jumps.
-  const known = (n) => DIFFICULTIES.some((d) => bests[`${n}-${d}`] || stats.kinds[`${n}-${d}`]);
-  const head = `<tr><th></th>${DIFFICULTIES.map((d) => `<th scope="col">${capital(d)}</th>`).join('')}</tr>`;
+  const known = (n) => DIFFICULTIES.some((d) => played.includes(key(n, d)));
+  const corner = both ? `<button id="log-blind" aria-label="Showing ${logBlind ? 'ultra hard' : 'normal'} maps. Switch">${logBlind ? 'Ultra hard' : 'Normal'} ›</button>` : logBlind ? 'Ultra hard' : '';
+  const head = `<tr><th>${corner}</th>${DIFFICULTIES.map((d) => `<th scope="col">${capital(d)}</th>`).join('')}</tr>`;
   const rows = [...SIZES, ...ULTRA_SIZES].filter(known)
-    .map((n) => `<tr><th scope="row">${n}×${n}</th>${DIFFICULTIES.map((d) => `<td>${cell(`${n}-${d}`)}</td>`).join('')}</tr>`);
+    .map((n) => `<tr><th scope="row">${n}×${n}</th>${DIFFICULTIES.map((d) => `<td>${cell(key(n, d))}</td>`).join('')}</tr>`);
   $('log-table').innerHTML = rows.length ? head + rows.join('') : '<tr><td class="none">Your times and wrong digs for every size and level will stand here.</td></tr>';
   $('log-views').hidden = !rows.length;
   $('log-table').hidden = logView === 'progress';
@@ -1513,6 +1570,11 @@ $('log-stats').onclick = ({ target }) => {
   $('playtime-info').textContent = `That is how long you have hunted for treasure${since ? ` since ${dayAndYear(since)}` : ''}, on every map, won, lost or left behind.`;
   emitEvent('unlock');
   $('playtime').showModal();
+};
+$('log-table').onclick = ({ target }) => {
+  if (!target.closest('#log-blind')) return;
+  logBlind = !logBlind;
+  renderLog();
 };
 $('log-views').onclick = ({ target }) => {
   const view = target.closest('button')?.dataset.times;
@@ -1601,9 +1663,20 @@ $('open-custom').onclick = () => {
   $('custom').showModal();
   prepareNext(choice.size, choice.difficulty);
 };
+$('sea-blind').onclick = () => {
+  choice.seaBlind = !choice.seaBlind;
+  store.setChoice(choice);
+  renderVoyage();
+  renderContinue();
+};
+$('blind').onchange = () => {
+  choice.blind = $('blind').checked;
+  store.setChoice(choice);
+  renderSetup();
+};
 $('start').onclick = () => {
   $('custom').close();
-  openGame({ size: choice.size, difficulty: choice.difficulty, mode: 'custom' });
+  openGame({ size: choice.size, difficulty: choice.difficulty, mode: 'custom', blind: Boolean(choice.blind) });
 };
 $('leave').onclick = goHome;
 $('pause').onclick = pause;
@@ -1766,4 +1839,4 @@ setTimeout(() => $('title-card').remove(), calm.matches ? 0 : 1700);
 const left = location.hash.includes('level=') ? null : store.findSave(store.getOpenMap());
 showHome();
 // Closed or reloaded in the middle of a map: back to it, paused.
-if (left) openGame({ ...left.level, mode: left.mode, title: left.title, meta: left.meta, stage: left.stage }).then(pause);
+if (left) openGame({ ...left.level, mode: left.mode, title: left.title, meta: left.meta, stage: left.stage, blind: left.blind }).then(pause);

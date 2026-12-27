@@ -23,6 +23,7 @@ Plain HTML, CSS and JavaScript, with no build step. To run it, serve this folder
     node tests/golden.mjs         # seeds still give the same levels
     node tests/verify.mjs 20      # every size and difficulty, one solution each
     node tests/play.mjs shots     # plays full games by touch, needs playwright
+    node tests/blind.mjs shots    # ultra hard mode: no crosses, own records, challenge link
     node tests/log.mjs shots      # the numbers in the log, needs playwright
     node tests/fit.mjs shots      # no screen scrolls, from 320 x 568 up
 
