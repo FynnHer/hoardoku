@@ -427,6 +427,7 @@ input { -webkit-user-select: text; user-select: text; }
 [data-special='giant'] .badge { background: linear-gradient(#b9d3c4, #6f9d8a); }
 [data-special='cursed'] { --lamp: rgb(170 80 220 / .42); }
 [data-special='cursed'] .badge { background: linear-gradient(#7d3f97, #4c2061); color: #f7e4ff; }
+[data-special='blind'] .badge { background: linear-gradient(#a32b38, #6b1620); color: #fff0dc; }
 .tools { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .tools button[aria-pressed='true'] { background: linear-gradient(#f6cd74, #cf942c); color: var(--paper-ink); }
 
@@ -616,6 +617,10 @@ input { -webkit-user-select: text; user-select: text; }
 .cell.holding::before { content: ''; position: absolute; inset: 2%; z-index: 2; border-radius: 50%; border: 4px solid #fff6dc; box-shadow: 0 0 0 1.5px var(--paper-ink), inset 0 0 0 1.5px var(--paper-ink); animation: holding .32s linear both; }
 @keyframes holding { from { transform: scale(1.7); opacity: .2; } }
 
+/* Ultra hard mode: the first tap flashes a ring where a second one would dig */
+.cell.aim::before { content: ''; position: absolute; inset: 8%; z-index: 2; border-radius: 50%; border: 3px solid #fff6dc; box-shadow: 0 0 0 1.5px var(--paper-ink), inset 0 0 0 1.5px var(--paper-ink); opacity: 0; animation: aim .45s ease-in; }
+@keyframes aim { from { opacity: 1; } }
+
 /* The finger of the first map */
 .cell:has(.finger) { z-index: 3; }
 .finger { position: absolute; left: 42%; top: 46%; width: 92%; pointer-events: none; }
@@ -719,6 +724,8 @@ button.switch i { font: 700 30px/1 var(--display); padding-right: 16px; }
 .stops.route { align-content: center; }
 .pages { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; line-height: 1.3; }
 .pages b { display: block; font: 600 21px/1.2 var(--display); }
+#log-blind { position: relative; min-height: 0; padding: 0; background: none; color: var(--blood); font: inherit; font-weight: 800; line-height: 1; text-align: left; }
+#log-blind::after { content: ''; position: absolute; inset: -14px -8px; }
 #log-table .none { text-align: left; border: 0; padding: 14px 0; }
 .looks { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .looks button { width: 100%; padding: 0; }

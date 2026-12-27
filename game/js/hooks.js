@@ -5,14 +5,14 @@
 let starter = null;
 const winListeners = [];
 
-/** Opens a level. `mode`, `title` and `meta` are optional; meta must be JSON. */
-export function startLevel({ size, difficulty, seed, mode = 'free', title = '', meta = null }) {
-  starter?.({ size, difficulty, seed, mode, title, meta });
+/** Opens a level. `mode`, `title`, `meta` and `blind` (ultra hard, no crosses) are optional; meta must be JSON. */
+export function startLevel({ size, difficulty, seed, mode = 'free', title = '', meta = null, blind = false }) {
+  starter?.({ size, difficulty, seed, mode, title, meta, blind });
 }
 
 /**
  * fn receives { code, size, difficulty, seed, mode, meta, timeMs, hintsUsed,
- * mistakes, attempt }. timeMs includes hint penalties. attempt is 1 the first
+ * mistakes, attempt, blind }. timeMs includes hint penalties. attempt is 1 the first
  * time a level is played on this device, 2 for the next try, and so on.
  */
 export function onWin(fn) {

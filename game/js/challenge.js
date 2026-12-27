@@ -3,6 +3,7 @@
 //
 // Example: https://fynnher.github.io/hoardoku/#level=1-8-hard-K7QX2MP&t=83500
 //   level  level code from generator.js, t  time to beat in milliseconds
+//   blind=1  ultra hard mode: played without crosses
 //   try, miss, hint  the sender's tries, wrong digs and hints, left out when 1, 0 and 0
 // It sits after the # so it works on any static host and page path, also offline.
 
@@ -15,6 +16,7 @@ export function challengeUrl(pageUrl, spec, run) {
   const url = new URL(pageUrl);
   url.search = '';
   let hash = `level=${formatLevelCode(spec)}`;
+  if (spec.blind) hash += '&blind=1';
   if (run) {
     hash += `&t=${Math.round(run.ms)}`;
     if (run.tries > 1) hash += `&try=${run.tries}`;
@@ -32,11 +34,12 @@ export function readChallenge(pageUrl) {
   const p = new URLSearchParams(new URL(pageUrl).hash.slice(1));
   const code = p.get('level');
   if (code === null) return null;
-  const spec = parseLevelCode(code);
-  if (!spec) {
+  const parsed = parseLevelCode(code);
+  if (!parsed) {
     const version = /^(\d+)-/.exec(code);
     return { error: version && Number(version[1]) !== GENERATOR_VERSION ? 'version' : 'damaged' };
   }
+  const spec = p.get('blind') === '1' ? { ...parsed, blind: true } : parsed;
   const t = p.get('t') || '';
   const ms = /^\d{1,8}$/.test(t) ? Number(t) : 0;
   if (ms <= 0 || ms > MAX_MS) return { spec, run: null };
