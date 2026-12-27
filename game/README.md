@@ -1,0 +1,23 @@
+# Hoardoku
+
+A pirate logic puzzle. Every row, column and coloured region hides one treasure, and treasures never touch. Maps are made in the browser, so there is always a new one.
+
+Plain HTML, CSS and JavaScript, with no build step. To run it, serve this folder: `npx http-server .`
+
+| File | What it does |
+| --- | --- |
+| `js/generator.js` | Levels, seeds and the logic solver, see [GENERATOR.md](GENERATOR.md) |
+| `js/levels.js`, `js/worker.js` | Make levels in the background |
+| `js/app.js` | Game rules, clock, screens |
+| `js/board.js` | Draws the map, handles touch, mouse and keyboard |
+| `js/hints.js` | Puts solver steps into words |
+| `js/store.js` | Saved games, best times and settings |
+| `js/hooks.js` | Where add-ons connect |
+
+## Tests
+
+    node tests/golden.mjs         # seeds still give the same levels
+    node tests/verify.mjs 20      # every size and difficulty, one solution each
+    node tests/play.mjs shots     # plays full games by touch, needs playwright
+
+Fonts: Grenze Gotisch and Alegreya Sans, SIL Open Font License (`fonts/OFL.txt`).

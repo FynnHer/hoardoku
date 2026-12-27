@@ -3,7 +3,7 @@ html:not(.pwa-can-install) [data-pwa-install] { display: none !important; }
 .pwa-sheet, .pwa-toast {
   --pwa-ink: #3b2314; --pwa-paper: #f6e7c5; --pwa-gold: #f2b134;
   box-sizing: border-box; color: var(--pwa-ink); background: var(--pwa-paper);
-  font: 16px/1.45 system-ui, sans-serif; text-align: left;
+  font-size: 16px; line-height: 1.45; text-align: left;
 }
 .pwa-sheet *, .pwa-toast * { box-sizing: border-box; }
 .pwa-sheet {
