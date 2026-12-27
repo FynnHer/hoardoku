@@ -40,6 +40,8 @@
   <symbol id="i-clear" viewBox="0 0 24 24"><path d="M9 19h11M4.500 14.500L13 6l6 6-7 7H9z"/></symbol>
 </svg>
 
+<div id="title-card" class="title-card" aria-hidden="true"><i class="find" style="--x:0;--y:6"></i><b>Hoardoku</b></div>
+
 <main id="home" class="screen">
   <header class="hero">
     <h1>Hoardoku</h1>
@@ -123,7 +125,7 @@
 
   <ul class="rule-strip" aria-label="Rules">
     <li><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M1 1h18v9h-9v19H1z" fill="#e04058"/><path d="M19 1h10v28H10V10h9z" fill="#27519f"/><g fill="#f6cd74" stroke="#2b170d" stroke-width="1.500"><circle cx="6" cy="15" r="3.500"/><circle cx="21" cy="21" r="3.500"/></g></svg>One in each colour</li>
-    <li><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M1 11h28v8H1zM11 1h8v28h-8z" fill="#c9a566"/><path d="M1 1h28v28H1zM11 1v28M19 1v28M1 11h28M1 19h28" fill="none" stroke="#6b4122"/><circle cx="15" cy="15" r="3.800" fill="#f6cd74" stroke="#2b170d" stroke-width="1.500"/></svg>One in each row and column</li>
+    <li><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M1 11h28v8H1zM11 1h8v28h-8z" fill="#c9a566"/><path d="M1 1h28v28H1zM11 1v28M19 1v28M1 11h28M1 19h28" fill="none" stroke="#6b4122"/><circle cx="15" cy="15" r="3.800" fill="#f6cd74" stroke="#2b170d" stroke-width="1.500"/></svg>One per row and column</li>
     <li><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M1 1h28v28H1zM11 1v28M19 1v28M1 11h28M1 19h28" fill="none" stroke="#6b4122"/><path d="M4 4l4 4M8 4L4 8M13 4l4 4M17 4l-4 4M22 4l4 4M26 4l-4 4M4 13l4 4M8 13l-4 4M22 13l4 4M26 13l-4 4M4 22l4 4M8 22l-4 4M13 22l4 4M17 22l-4 4M22 22l4 4M26 22l-4 4" stroke="#8e1b25" stroke-width="1.700"/><circle cx="15" cy="15" r="3.800" fill="#f6cd74" stroke="#2b170d" stroke-width="1.500"/></svg>None may touch</li>
   </ul>
 
@@ -230,6 +232,12 @@
   <div id="looks" class="looks"></div>
   <p id="look-name" class="promoted" aria-live="polite"></p>
   <form method="dialog"><button class="primary">Done</button></form>
+</dialog>
+
+<dialog id="logbook" class="sheet" aria-labelledby="logbook-title">
+  <h2 id="logbook-title">Your ship’s log</h2>
+  <ol id="logbook-pages" class="pages"></ol>
+  <form method="dialog"><button class="primary">Close</button></form>
 </dialog>
 
 <dialog id="copy" class="sheet" aria-labelledby="copy-title">

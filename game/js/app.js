@@ -1,15 +1,15 @@
 import { SIZES, ULTRA_SIZES, DIFFICULTIES, formatLevelCode, nextStep } from './generator.js';
 import { getLevel, prepareNext, takeNext } from './levels.js';
 import { createBoard, EMPTY, MARK, CHEST, SKULL } from './board.js';
-import { describeStep, shortStep, cellsOfUnits } from './hints.js';
+import { describeStep, shortStep, unitNames, cellsOfUnits } from './hints.js';
 import { announceLoss, announceWin, emitEvent, setStarter } from './hooks.js';
 import {
   KINDS, RARITY, SECRET_KIND, SETS, drawTreasure, drawingOf, foundIn, keyOf, kindOf, liesOn, nameOf, plainName, rankOf, sprite, worthOf,
 } from './treasures.js';
 import {
-  ISLANDS, LOOKS, MAPS_PER_ROUTE, PER_ISLAND, TOTAL_MAPS, allStars, isUnlocked, mapOf, parMs, placeOf, routeName, routeOf, starsFor, starsOn,
+  ISLANDS, LOOKS, MAPS_PER_ROUTE, PER_ISLAND, TOTAL_MAPS, allStars, isUnlocked, mapOf, parMs, pageOf, placeOf, routeName, routeOf, ruleOf, starsFor, starsOn,
 } from './voyage.js';
-import { drawSeaChart } from './seachart.js';
+import { drawSeaChart, signUrl } from './seachart.js';
 import { makeBackup, readBackup, restoreBackup } from './backup.js';
 import { describeRun } from './challenge.js';
 import * as store from './store.js';
@@ -135,6 +135,7 @@ function showHome() {
   stage = Math.min(store.getVoyage().done, TOTAL_MAPS);
   chosen = placeOf(Math.min(stage, TOTAL_MAPS - 1)).island;
   newcomer = store.getVoyage().done === 0 && !saves.some((s) => s.stage === 0);
+  wearTable(homeLook());
   renderVoyage();
   // The main button already continues a map of the voyage, this one is for all others.
   const other = saves.find((s) => s.stage === undefined || s.stage !== stage);
@@ -166,6 +167,7 @@ function showTab(name) {
 let stage = 0; // the map the main button opens. TOTAL_MAPS: the open sea
 let chosen = 0; // the island on the card
 let trip = null; // the ship under way: { from, start, ms }
+let inFinale = false;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
 const stageTitle = (n) => `${ISLANDS[placeOf(n).island].name} ${placeOf(n).stop + 1}/${PER_ISLAND}`;
@@ -176,7 +178,7 @@ function renderChart() {
   const { clientWidth, clientHeight } = root;
   if (!clientWidth || clientHeight < 60) return;
   const voyage = store.getVoyage();
-  const { svg, spots, serpent, legs, rose } = drawSeaChart(clientWidth, clientHeight, voyage, stage < TOTAL_MAPS ? chosen : -1, Math.floor(store.getSea().sailed / MAPS_PER_ROUTE));
+  const { svg, spots, serpent, legs, rose } = drawSeaChart(clientWidth, clientHeight, voyage, stage < TOTAL_MAPS ? chosen : -1, Math.floor(store.getSea().sailed / MAPS_PER_ROUTE), inFinale);
   root.querySelector('.drawing').innerHTML = svg;
   root.querySelector('.spots').replaceChildren(
     ...spots.map(({ x, y, r }, i) => {
@@ -199,13 +201,12 @@ function renderChart() {
     sea.style.cssText = `left:${rose.x - 32}px;top:${rose.y - 32}px;width:64px;height:64px`;
     sea.setAttribute('aria-label', 'The open sea');
     sea.onclick = () => {
+      if (stage === TOTAL_MAPS && Math.floor(store.getSea().sailed / MAPS_PER_ROUTE)) return showLogbook();
       stage = TOTAL_MAPS;
       renderVoyage();
     };
     root.querySelector('.spots').append(sea);
   }
-  root.style.setProperty('--to-x', `${spots.at(-1).x - serpent.x - 40}px`);
-  root.style.setProperty('--to-y', `${spots.at(-1).y - serpent.y + 34}px`);
   $('ship').style.cssText = `left:${serpent.x}px;top:${serpent.y}px`;
   // A new drawing picks the trip up where the old one was.
   const here = placeOf(Math.min(voyage.done, TOTAL_MAPS - 1)).island;
@@ -229,23 +230,28 @@ function playFinale() {
   if ($('home').hidden) goHome();
   showTab('play');
   chosen = ISLANDS.length - 1;
+  inFinale = true;
+  $('home').classList.add('ending');
   sailFrom(0, 6000);
   renderVoyage();
   const chart = $('sea-chart');
   const wait = calm.matches ? 0 : 6400;
   setTimeout(() => {
     if ($('home').hidden) return;
-    chart.classList.add('kraken', 'finale');
+    chart.classList.add('finale');
     emitEvent('secret');
   }, wait);
   setTimeout(() => {
-    chart.classList.remove('kraken', 'finale');
+    chart.classList.remove('finale');
+    $('home').classList.remove('ending');
+    inFinale = false;
+    renderChart();
     if ($('home').hidden || document.querySelector('dialog[open]')) return;
     const { counts } = store.getHoard();
     $('finale-art').innerHTML = sprite(`${SECRET_KIND}0`);
     $('finale-count').textContent = `${allStars(store.getVoyage())} of ${TOTAL_MAPS * 3} stars, ${KINDS.filter((k) => counts[k.id]).length} of ${KINDS.length} treasures.`;
     $('finale').showModal();
-  }, wait + 3200);
+  }, wait + 4300);
 }
 
 function renderVoyage() {
@@ -261,7 +267,7 @@ function renderVoyage() {
   $('island-text').textContent = known ? (voyage.done >= TOTAL_MAPS && chosen === ISLANDS.length - 1 ? 'The voyage is done. Tap the sea serpent to see the ending again.' : island.text) : `Finish ${ISLANDS[chosen - 1].name} and the chart will tell you more.`;
   if (atSea) {
     $('island-name').textContent = routeName(route);
-    $('island-text').textContent = `${routeOf(route).text} ${route ? `Routes sailed: ${route}.` : 'Ten maps, and the route is yours.'}`;
+    $('island-text').textContent = `${routeOf(route).text} ${route ? `Tap the compass for your log.` : 'Ten maps, and the route is yours.'}`;
   }
   $('stops').classList.toggle('route', atSea);
   if (atSea) {
@@ -364,7 +370,7 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
   $('tracker').replaceChildren();
   $('lives').replaceChildren();
   digging = false;
-  dress(special);
+  dress(special, onVoyage);
   say('');
   renderTools();
   cover(size > 10 ? 'This one takes a while to draw…' : 'Unrolling your map…', false);
@@ -379,13 +385,15 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
     history: [],
     finds: {}, // cell: what was dug up there
     special,
-    lives: special === 'cursed' ? 1 : LIVES,
+    lives: coinsFor(special, onVoyage),
     hintsUsed: 0,
     timeMs: 0,
     attempt: store.triesOf(level.code) + 1,
   };
   Object.assign(game, { mode, title, meta: meta ?? saved?.meta ?? null, stage: onVoyage });
-  dress(game.special);
+  const rule = mode === 'tutorial' ? null : ruleOf(onVoyage);
+  if (!saved && rule?.shown) digFirst();
+  dress(game.special, onVoyage);
 
   board.show(level, { letters: store.settings.letters, flat: store.settings.performance });
   game.cells.forEach((state, a) => state !== EMPTY && board.paint(a, state));
@@ -394,8 +402,9 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
   cover(null);
   startClock();
   save();
-  if (game.special && !game.cells.some(Boolean)) {
-    say(SPECIALS[game.special].text);
+  board.focus();
+  if (!saved && (game.special || rule)) {
+    say(game.special ? SPECIALS[game.special].text : rule.text);
     $('game').classList.add('arrive');
   }
   if (mode === 'tutorial') {
@@ -407,12 +416,35 @@ async function play({ size, difficulty, seed, mode = 'free', title = '', meta = 
   }
 }
 
-/** Special maps look the part, and say all the time what is different. */
-function dress(special) {
+const coinsFor = (special, onVoyage) => (special === 'cursed' ? 1 : ruleOf(onVoyage)?.coins ?? LIVES);
+
+/** On Palm Haven, a map starts with one treasure already dug. */
+function digFirst() {
+  const { solution, size, difficulty } = game.level;
+  const row = Math.floor(Math.random() * size);
+  const a = row * size + solution[row];
+  game.cells[a] = CHEST;
+  game.finds[a] = drawTreasure([], store.getHoard().counts, difficulty, false);
+}
+
+/** Special maps and islands look the part, and say all the time what is different. */
+function dress(special, onVoyage) {
+  const island = onVoyage < TOTAL_MAPS ? ISLANDS[placeOf(onVoyage).island] : null;
+  const rule = game?.mode === 'tutorial' ? null : ruleOf(onVoyage);
   $('game').dataset.special = special ?? '';
   $('game').classList.remove('arrive', 'lifted');
-  $('badge').hidden = !special;
-  $('badge').textContent = special ? SPECIALS[special].badge : '';
+  $('game').style.setProperty('--sign', island ? signUrl(island.sign, '#120804') : 'none');
+  $('game').style.setProperty('--sign-light', island ? signUrl(island.sign, '#c89a62') : 'none');
+  const text = special ? SPECIALS[special].badge : rule?.badge ?? '';
+  $('badge').hidden = !text;
+  $('badge').textContent = text;
+  wearTable(island?.look);
+}
+
+/** Puts a look on the table: the chosen one, or the one of the island if it changes with the voyage. */
+function wearTable(ofIsland) {
+  const { look } = store.settings;
+  document.documentElement.dataset.look = look === 'voyage' ? ofIsland ?? 'cabin' : look;
 }
 
 function stopGame() {
@@ -541,17 +573,19 @@ function dig(a) {
     board.shake(a);
     game.lives--;
     emitEvent('mistake', { livesLeft: game.lives });
-    game.timeMs += DIG_PENALTY_MS;
-    flashPenalty(DIG_PENALTY_MS);
+    const penalty = ruleOf(game.stage)?.penalty ?? DIG_PENALTY_MS;
+    game.timeMs += penalty;
+    flashPenalty(penalty);
     const tip = !store.settings.digButton && store.once('digTip') ? ' Prefer a Dig button? See Settings.' : '';
-    say((game.lives === 1 ? 'Nothing here. One coin left.' : 'Nothing here. That dig cost a coin and 20 seconds.') + tip);
+    say((game.lives === 1 ? 'Nothing here. One coin left.' : `Nothing here. That dig cost a coin and ${penalty / 1000} seconds.`) + tip);
     if (game.lives === 0) lose();
     return;
   }
   const onThisMap = Object.values(game.finds).map((f) => f.kind);
   const owned = store.getHoard().counts;
-  const last = onThisMap.length === game.level.size - 1;
-  const find = drawTreasure(onThisMap, owned, game.level.difficulty, game.special === 'golden' || (last && !game.hintsUsed && !game.cells.includes(SKULL)));
+  const rule = ruleOf(game.stage);
+  const last = onThisMap.length >= game.level.size - (rule?.steady ?? 1);
+  const find = drawTreasure(onThisMap, owned, game.level.difficulty, game.special === 'golden' || Math.random() < (rule?.rare ?? 0) || (last && !game.hintsUsed && !game.cells.includes(SKULL)));
   game.finds[a] = find;
   change([[a, CHEST]]);
   const done = cellsWith(CHEST).length;
@@ -620,10 +654,13 @@ function hint() {
     }
   }
   if (!free) {
-    if (game.hintsUsed === HINTS) text += ' Hints now cost the time star.';
+    const { freeHints } = ruleOf(game.stage) ?? {};
+    if (game.hintsUsed === HINTS && !freeHints) text += ' Hints now cost the time star.';
     game.hintsUsed++;
-    game.timeMs += HINT_PENALTY_MS;
-    flashPenalty(HINT_PENALTY_MS);
+    if (!freeHints) {
+      game.timeMs += HINT_PENALTY_MS;
+      flashPenalty(HINT_PENALTY_MS);
+    }
   }
   game.pendingHint = { ...step, text };
   showHint();
@@ -721,7 +758,7 @@ function win() {
 
   // Dailies and challenges are ranked by time, so they have no stars.
   const stars = starsFor({ mistakes, timeMs: done.timeMs, size, difficulty });
-  if (done.hintsUsed > HINTS) stars[2] = false;
+  if (done.hintsUsed > HINTS && !ruleOf(done.stage)?.freeHints) stars[2] = false;
   $('win-stars').hidden = done.mode === 'daily' || done.mode === 'challenge';
   $('win-stars').innerHTML = ['Hoard found', 'No wrong dig', `Under ${formatTime(parMs({ size, difficulty }))}`]
     .map((text, i) => `<li class="${stars[i] ? 'won' : ''}" style="--i:${i}">${STAR}<span>${text}</span></li>`)
@@ -731,7 +768,10 @@ function win() {
   let routeDone = null;
   if (done.stage >= TOTAL_MAPS) {
     const { sailed } = store.addToSea(stars.filter(Boolean).length);
-    if (sailed % MAPS_PER_ROUTE === 0) routeDone = routeName(sailed / MAPS_PER_ROUTE - 1);
+    if (sailed % MAPS_PER_ROUTE === 0) {
+      routeDone = routeName(sailed / MAPS_PER_ROUTE - 1);
+      news.push({ text: 'A new page in your log', label: 'Read it', act: () => showLogbook() });
+    }
   } else if (done.stage !== undefined) {
     const { island } = placeOf(done.stage);
     const reached = store.getVoyage().done;
@@ -862,7 +902,8 @@ function setNextButton({ level: { size, difficulty }, mode, stage: from }, islan
 function resultOf(done) {
   const { code, size, difficulty, seed } = done.level;
   const { mode, meta, timeMs, hintsUsed, attempt } = done;
-  return { code, size, difficulty, seed, mode, meta, timeMs, hintsUsed, mistakes: done.cells.filter((c) => c === SKULL).length, attempt };
+  const finds = Object.values(done.finds).map((find) => keyOf(find).join(''));
+  return { finds, title: done.title, code, size, difficulty, seed, mode, meta, timeMs, hintsUsed, mistakes: done.cells.filter((c) => c === SKULL).length, attempt };
 }
 
 /** The next step up from a kind of map, or null at the very top. */
@@ -878,7 +919,7 @@ function lose() {
   const done = finish();
   const target = done.meta?.target;
   store.recordFlawless(false);
-  $('lose-reason').textContent = done.special === 'cursed' ? 'One wrong dig was all it took, and the crew has fled.' : 'Three wrong digs, and the crew has turned back without the treasure.';
+  $('lose-reason').textContent = done.special === 'cursed' ? 'One wrong dig was all it took, and the crew has fled.' : 'That was the last coin, and the crew has turned back without the treasure.';
   const found = Object.keys(done.finds).length;
   $('lose-title').textContent = done.special === 'cursed' ? 'The curse struck' : 'Out of coins';
   $('lose-found').textContent = found ? `You had found ${found} of ${done.level.size} treasures.` : '';
@@ -953,23 +994,25 @@ function bringHome(done) {
       $('haul-bar').style.setProperty('--share', to);
     }
   };
+  $('haul-text').style.minHeight = `${$('haul-text').offsetHeight}px`; // keeps the sheet still while counting
   if (worth) $('haul-text').textContent = 'Worth 0';
   requestAnimationFrame(count);
 }
 
 function rainCoins() {
   const coins = Array.from({ length: 16 }, (_, i) => {
-    const x = i % 2 ? (i * 7) % 13 : 100 - ((i * 5) % 13) - 8; // beside the text, not across it
-    return `<b style="left:${x}%;animation-delay:calc(var(--landed, 0s) + ${(i % 6) * 0.12 + 0.3}s)">${sprite('coin0')}</b>`;
+    const x = i % 2 ? Math.random() * 12 : 100 - Math.random() * 12 - 8; // beside the text, not across it
+    const some = (from, to) => (from + Math.random() * (to - from)).toFixed(2);
+    return `<b style="left:${x}%;width:${some(20, 36)}px;--turn:${some(-500, 500)}deg;animation-duration:${some(1.2, 2.2)}s;animation-delay:calc(var(--landed, 0s) + ${(i * 0.09 + Math.random() * 0.1).toFixed(2)}s)">${sprite('coin0')}</b>`;
   });
   $('win').querySelector('.coins').innerHTML = coins.join('');
 }
 
 /** Brings the finds of a won map home and shows them on the win sheet. True for a new rank. */
-function renderHaul({ finds, level, special }, isFirst, news) {
+function renderHaul({ finds, level, special, stage: from }, isFirst, news) {
   const list = Object.entries(finds).map(([cell, f]) => ({ ...f, cell }));
   const before = store.getHoard();
-  const factor = HAUL_FACTOR[level.difficulty] * (SPECIALS[special]?.factor ?? 1);
+  const factor = HAUL_FACTOR[level.difficulty] * (SPECIALS[special]?.factor ?? 1) * (ruleOf(from)?.factor ?? 1);
   const worth = isFirst ? Math.round(list.reduce((sum, f) => sum + worthOf(f), 0) * factor) : 0;
   const after = isFirst ? store.addToHoard(list.map(keyOf), worth) : before;
   $('haul').innerHTML = [...list]
@@ -982,6 +1025,7 @@ function renderHaul({ finds, level, special }, isFirst, news) {
   else if (promoted) $('haul-text').textContent = `Worth ${worth}. You are now ${rank.name}!`;
   else $('haul-text').textContent = `Worth ${worth}.${rank.next ? ` ${rank.missing} more to become ${rank.next}.` : ''}`;
   $('haul-text').classList.toggle('promoted', promoted);
+  $('haul-text').style.minHeight = '';
   $('haul-text').dataset.worth = worth;
   $('haul-bar').dataset.shares = `${promoted ? 0 : rankOf(before.worth).share} ${rank.share}`;
   $('haul-bar').style.setProperty('--share', rank.share);
@@ -1042,6 +1086,20 @@ function showFind(kind, counts) {
   $('find').showModal();
 }
 
+/** The pages of all routes sailed, newest first. */
+function showLogbook() {
+  const { sailed, stars } = store.getSea();
+  const routes = Math.floor(sailed / MAPS_PER_ROUTE);
+  $('logbook-pages').replaceChildren(...Array.from({ length: routes }, (_, k) => {
+    const i = routes - 1 - k;
+    const earned = stars.slice(i * MAPS_PER_ROUTE, (i + 1) * MAPS_PER_ROUTE).reduce((sum, n) => sum + n, 0);
+    const page = document.createElement('li');
+    page.append(Object.assign(document.createElement('b'), { textContent: `${routeName(i)}, ${earned} of 30 stars` }), pageOf(i));
+    return page;
+  }));
+  $('logbook').showModal();
+}
+
 function showStory(set, found) {
   $('find-art').className = 'sheet-art';
   $('find-art').innerHTML = '';
@@ -1084,7 +1142,7 @@ function renderStatus() {
     const find = game.finds[found.get(g)];
     slot.innerHTML = found.has(g) ? (!plain && find && drawingOf(find)) || sprite('chest0') : '';
   });
-  const coins = game.special === 'cursed' ? 1 : LIVES;
+  const coins = coinsFor(game.special, game.stage);
   $('lives').innerHTML = Array.from(
     { length: coins },
     (_, i) => `<b class="${i < game.lives ? '' : 'lost'}">${sprite('coin0')}</b>`,
@@ -1124,19 +1182,26 @@ function afterMove() {
   renderStatus();
   save();
   if (!game.pendingHint) guide();
-  if (!game?.pendingHint) teachBlocking();
+  if (!game?.pendingHint) teach();
 }
 
-/** The first time the next step on an early map of the voyage is this idea, it is shown once, for free. */
-function teachBlocking() {
-  if (!game || !(game.stage > 0 && game.stage < 8) || !cellsWith(CHEST).length) return;
+/* Each harder idea is shown once, for free, the first time it is the next step on the voyage. */
+const LESSONS = {
+  blocker: ['blocking', (unit) => `A new trick: a treasure here would touch or block every free field of ${unit}. So it must be empty.`],
+  pair: ['pairs', (unit, target) => `A new trick: ${unit} fit only into ${target}. They use both up, so nothing else there can hold a treasure.`],
+  triple: ['triples', (unit, target) => `A new trick: ${unit} share ${target} among the three of them. Everything else there is empty.`],
+  deadend: ['suppose', (unit) => `A new trick: suppose a treasure lay here, and follow it on. ${unit[0].toUpperCase() + unit.slice(1)} would run out of fields, so it is empty.`],
+};
+
+function teach() {
+  if (!game || !(game.stage > 0) || !cellsWith(CHEST).length) return;
   const { size, regions } = game.level;
   if (cellsWith(MARK).some(treasureAt)) return;
   const step = nextStep(size, regions, cellsWith(CHEST), [...cellsWith(MARK), ...cellsWith(SKULL)]);
-  if (step?.kind !== 'blocker' || !store.once('blocking')) return;
-  const unit = describeStep(step, size, board.colourName).match(/field of (.*), so/)?.[1];
-  if (!unit) return;
-  game.pendingHint = { ...step, text: `A new trick: a treasure here would touch or block every free field of ${unit}. So it must be empty.` };
+  const [name, text] = LESSONS[step?.kind] ?? [];
+  if (!name || !store.once(name)) return;
+  const { unit, target } = unitNames(step, size, board.colourName);
+  game.pendingHint = { ...step, text: text(unit, target) };
   showHint();
   renderTools();
 }
@@ -1214,6 +1279,7 @@ function pause() {
 function resume() {
   cover(null);
   startClock();
+  board.focus();
   emitEvent('resume');
 }
 
@@ -1224,11 +1290,11 @@ function resume() {
 function renderLog() {
   const bests = store.getBests();
   const head = `<tr><th></th>${DIFFICULTIES.map((d) => `<th scope="col">${capital(d)}</th>`).join('')}</tr>`;
-  const rows = [...SIZES, ...ULTRA_SIZES].map((n) => {
+  const rows = [...SIZES, ...ULTRA_SIZES].filter((n) => DIFFICULTIES.some((d) => bests[`${n}-${d}`])).map((n) => {
     const times = DIFFICULTIES.map((d) => (bests[`${n}-${d}`] ? formatTime(bests[`${n}-${d}`]) : '·'));
     return `<tr><th scope="row">${n}×${n}</th>${times.map((t) => `<td>${t}</td>`).join('')}</tr>`;
   });
-  $('log-table').innerHTML = head + rows.join('');
+  $('log-table').innerHTML = rows.length ? head + rows.join('') : '<tr><td class="none">Your best time for every size and level will stand here.</td></tr>';
   const wins = store.getWins();
   $('log-info').textContent = wins
     ? 'Best times count first tries only. Everything is kept on this device.'
@@ -1385,6 +1451,7 @@ function renderLooks() {
       swatch.type = 'button';
       swatch.className = 'swatch';
       swatch.dataset.look = look.id;
+      if (look.id === 'voyage') swatch.innerHTML = '<svg viewBox="0 0 48 48"><use href="#compass"/></svg>';
       swatch.setAttribute('aria-pressed', store.settings.look === look.id);
       swatch.setAttribute('aria-label', open ? look.name : `Locked. Finish ${ISLANDS[look.island].name}.`);
       if (!open) swatch.innerHTML = '<svg><use href="#lock"/></svg>';
@@ -1400,8 +1467,10 @@ function renderLooks() {
   $('look-name').textContent = LOOKS.find((l) => l.id === store.settings.look)?.name ?? '';
 }
 
+const homeLook = () => ISLANDS[placeOf(Math.min(store.getVoyage().done, TOTAL_MAPS - 1)).island].look;
+
 function applySettings() {
-  document.documentElement.dataset.look = store.settings.look;
+  wearTable(game ? (game.stage < TOTAL_MAPS ? ISLANDS[placeOf(game.stage).island].look : null) : homeLook());
 
   document.documentElement.toggleAttribute('data-performance', store.settings.performance);
   if (!game) return;
@@ -1472,6 +1541,7 @@ renderRuleDemo();
 $('sea-chart').classList.add('opening');
 setTimeout(() => $('sea-chart').classList.remove('opening'), 2600);
 $('lose-art').innerHTML = sprite('skullgold0');
+setTimeout(() => $('title-card').remove(), calm.matches ? 0 : 1700);
 const left = location.hash.includes('level=') ? null : store.findSave(store.getOpenMap());
 showHome();
 // Closed or reloaded in the middle of a map: back to it, paused.

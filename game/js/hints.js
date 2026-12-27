@@ -3,7 +3,8 @@
 const list = (items) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
-export function describeStep(step, size, colourName) {
+/** The names of a step's units and targets, such as "rows 2 and 3". */
+export function unitNames(step, size, colourName) {
   const name = (u) => {
     if (u < size) return `row ${u + 1}`;
     if (u < 2 * size) return `column ${u - size + 1}`;
@@ -17,9 +18,12 @@ export function describeStep(step, size, colourName) {
     }
     return list(units.map(name));
   };
+  return { unit: names(step.units), target: names(step.targets) };
+}
+
+export function describeStep(step, size, colourName) {
   const capital = (text) => text[0].toUpperCase() + text.slice(1);
-  const units = names(step.units);
-  const targets = names(step.targets);
+  const { unit: units, target: targets } = unitNames(step, size, colourName);
 
   switch (step.kind) {
     case 'single':

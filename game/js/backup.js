@@ -20,6 +20,8 @@ const SHAPES = {
   'hoardoku.audio': isObject,
   'hoardoku.won': Array.isArray,
   'hoardoku.told': Array.isArray,
+  'hoardoku.played': Array.isArray,
+  'hoardoku.choice': isObject,
   'hoardoku:daily:v1': isObject,
 };
 /* Unfinished maps stay behind: they are large, and drawn anew in a second. */
@@ -52,7 +54,7 @@ export function readBackup(text) {
 }
 
 export function restoreBackup(good, storage) {
-  for (const key of LEFT_OUT) storage.removeItem(key);
+  for (const key of [...LEFT_OUT, ...Object.keys(SHAPES)]) storage.removeItem(key);
   for (const [key, value] of Object.entries(good)) storage.setItem(key, value);
   storage.setItem('hoardoku.seenRules', 'true');
 }

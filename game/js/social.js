@@ -82,14 +82,15 @@ function openSheet(title, ...content) {
 }
 
 /** Big buttons for dailies and challenges, a small one for any other map. */
-function shareButtons(spec, run, small = false) {
+function shareButtons(spec, run, small = false, { finds = [], title = '' } = {}) {
   const url = challengeUrl(location.href, spec, run);
   const daily = dailyDateOf(spec);
   const name = daily ? `Hoardoku, ${niceDate(daily)}` : 'Hoardoku';
   const text = resultText(`${name} (${describe(spec)})`, run, daily ? log.streak(dateKey()) : 0);
   let file = null; // drawn ahead, because sharing must follow the tap at once
   drawCard({
-    title: daily ? 'Treasure of the day' : 'Hoard found',
+    title: daily ? 'Treasure of the day' : /\d\/\d$/.test(title) ? title.replace(/ \d\/\d$/, '') : 'Hoard found',
+    finds,
     subtitle: `${daily ? `${niceDate(daily)}, ` : ''}${describe(spec)}`,
     time: formatTime(run.ms),
     lost: Math.min(run.mistakes, 3),
@@ -255,7 +256,7 @@ function renderHome() {
   monthSheet?.replaceChildren(...monthView(shownDay));
 }
 
-function renderWin({ size, difficulty, seed, meta, timeMs, attempt, mistakes, hintsUsed }) {
+function renderWin({ finds, title, size, difficulty, seed, meta, timeMs, attempt, mistakes, hintsUsed }) {
   const spec = { size, difficulty, seed };
   const run = { ms: timeMs, tries: attempt, mistakes, hints: hintsUsed };
   const lines = [];
@@ -272,7 +273,7 @@ function renderWin({ size, difficulty, seed, meta, timeMs, attempt, mistakes, hi
     if (streak) lines.push(`Daily streak: ${days(streak)}.`);
   }
   if (challenge?.spec && challenge.spec.seed === seed) dropChallenge();
-  slot('win')?.replaceChildren(el('p', { textContent: lines.join(' ') }), shareButtons(spec, shared, !daily && !meta?.target));
+  slot('win')?.replaceChildren(el('p', { textContent: lines.join(' ') }), shareButtons(spec, shared, !daily && !meta?.target, { finds, title }));
   renderHome();
 }
 

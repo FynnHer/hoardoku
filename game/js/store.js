@@ -22,7 +22,7 @@ function write(key, value) {
   }
 }
 
-export const settings = { letters: false, performance: false, digButton: false, autoCross: false, look: 'cabin', ...read('settings', {}) };
+export const settings = { letters: false, performance: false, digButton: false, autoCross: false, look: 'voyage', ...read('settings', {}) };
 export const saveSettings = () => write('settings', settings);
 
 export const getChoice = () => read('choice', { size: 8, difficulty: 'easy' });
@@ -46,10 +46,10 @@ export function getOpenMap() {
   return open && Date.now() - open.at < 3_600_000 ? open.code : null;
 }
 
-/* Unfinished games, newest first. Dailies and challenges outlive random maps. */
+/* Unfinished games, newest first. Dailies, challenges and the voyage outlive random maps. */
 const MAX_RANDOM_SAVES = 6;
 const MAX_LINKED_SAVES = 20;
-const isLinked = (s) => s.mode === 'daily' || s.mode === 'challenge';
+const isLinked = (s) => s.mode === 'daily' || s.mode === 'challenge' || s.stage !== undefined;
 export const getSaves = () => read('saves', []);
 export const findSave = (code) => getSaves().find((s) => s.level.code === code);
 export function putSave(save) {

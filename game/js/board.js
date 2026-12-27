@@ -291,6 +291,9 @@ export function createBoard(root, handlers) {
     width = root.clientWidth;
   }).observe(root);
 
+  /** Gives the keyboard the field it last had. */
+  const focus = () => cells.find((cell) => cell.tabIndex === 0)?.focus({ preventScroll: true });
+
   /** Shows a finger doing something at a field: 'tap', 'double' or 'swipe'. null takes it away. */
   function point(a, how) {
     root.querySelector('.finger')?.remove();
@@ -303,5 +306,5 @@ export function createBoard(root, handlers) {
 
   const boxOf = (a) => cells[a].getBoundingClientRect();
 
-  return { point, boxOf, show, paint, highlight, shake, unearth, celebrate, colourName, colourOf };
+  return { focus, point, boxOf, show, paint, highlight, shake, unearth, celebrate, colourName, colourOf };
 }

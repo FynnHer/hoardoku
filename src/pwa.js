@@ -80,10 +80,13 @@
     sheet.setAttribute("aria-label", "Add the game to your home screen");
     sheet.innerHTML =
       `<h2 tabindex="-1" autofocus>On your home screen</h2><p>Opens full screen and works without internet.</p>` +
-      (isIOS || both ? `${both ? "<h3>iPhone</h3>" : ""}${steps(IPHONE_STEPS)}<small>The installed game keeps its own times, separate from Safari.</small>` : "") +
+      (isIOS || both ? `${both ? "<h3>iPhone</h3>" : ""}${steps(IPHONE_STEPS)}<small>The installed game starts with an empty hoard, separate from Safari. Save a copy of your progress first, then open it there under Settings.</small>` : "") +
       (isAndroid || both ? `${both ? "<h3>Android</h3>" : ""}${steps(ANDROID_STEPS)}` : "") +
+      (isIOS && document.querySelector("#open-copy") ? `<button type="button" class="plain">Save a copy first</button>` : "") +
       `<button type="button" class="primary">Got it</button>`;
-    sheet.querySelector("button").onclick = () => sheet.close();
+    const copy = sheet.querySelector(".plain");
+    if (copy) copy.onclick = () => { sheet.close(); document.querySelector("#open-copy").click(); };
+    sheet.querySelector(".primary").onclick = () => sheet.close();
     sheet.onclick = (e) => e.target === sheet && sheet.close();
     sheet.onclose = () => sheet.remove();
     document.body.append(sheet);
@@ -108,6 +111,18 @@
     }
     notice("Keep the game on your home screen?", "No thanks", "Install", install);
   }
+
+  // The installed iPhone app starts empty, so the first time it offers to bring the progress along.
+  document.addEventListener("DOMContentLoaded", () => {
+    if (!isIOS || !isInstalled() || !document.querySelector("#open-copy")) return;
+    try {
+      if (localStorage.getItem("hoardoku.wins") || localStorage.getItem("hoardoku.bringOffered")) return;
+      localStorage.setItem("hoardoku.bringOffered", "1");
+    } catch {
+      return;
+    }
+    notice("Played in Safari before?", "No", "Bring my progress", () => document.querySelector("#open-copy").click());
+  });
 
   addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();

@@ -9,7 +9,7 @@ const load = (src) => new Promise((resolve, reject) => {
 });
 
 /** lines: { title, subtitle, time, coins, lost, note }. Gives a PNG file. */
-export async function drawCard({ title, subtitle, time, coins, lost, note }) {
+export async function drawCard({ title, subtitle, time, coins, lost, note, finds: found = [] }) {
   const [wood, paper, finds] = await Promise.all([
     load('../img/wood.jpg'), load('../img/parchment.jpg'), load('../img/finds.webp'),
     document.fonts.load('700 100px "Grenze Gotisch"'), document.fonts.load('700 40px "Alegreya Sans"'),
@@ -53,7 +53,12 @@ export async function drawCard({ title, subtitle, time, coins, lost, note }) {
     c.textAlign = 'center';
     c.fillText(words, size / 2, y, size - 2 * edge - 80);
   };
-  sprite('chest0', size / 2, 240, 290);
+  if (found.length) {
+    // What this map held, in one or two rows
+    const rows = found.length > 7 ? [found.slice(0, Math.ceil(found.length / 2)), found.slice(Math.ceil(found.length / 2))] : [found];
+    const s = rows.length > 1 ? 116 : 140;
+    rows.forEach((row, r) => row.forEach((name, i) => sprite(name, size / 2 + (i - (row.length - 1) / 2) * (s - 4), 250 + (r - (rows.length - 1) / 2) * (s + 4), s)));
+  } else sprite('chest0', size / 2, 240, 290);
   text(title, 465, '700 118px "Grenze Gotisch"');
   text(subtitle, 535, '700 42px "Alegreya Sans"');
   text(time, 720, '800 170px "Alegreya Sans"', '#8e1b25');

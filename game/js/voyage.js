@@ -2,6 +2,18 @@
 
 const M = (size, difficulty, special = null) => ({ size, difficulty, special });
 
+/* What is different on each island. Nothing here ever places a cross: only the player does that. */
+const RULES = {
+  palm: { badge: 'The old man’s tip: one treasure is dug', text: 'You bought a spade, so the old man shows you one treasure.', shown: true },
+  cove: { badge: 'Smugglers talk: hints cost no time', text: 'The smugglers here talk for free. Hints cost no time and no star.', freeHints: true },
+  skull: { badge: 'Good pieces only: more rare finds', text: 'Isa Vane buried only the good pieces here. Rare finds are far more common.', rare: 0.35 },
+  fort: { badge: 'The watch: a wrong dig costs 40 seconds', text: 'The watch is awake. A wrong dig costs 40 seconds here.', penalty: 40_000 },
+  cinder: { badge: 'Warm ground: two coins, hoard ×1.5', text: 'The ground is warm. Two coins instead of three, but a richer hoard.', coins: 2, factor: 1.5 },
+  lagoon: { badge: 'Steady hand: no wrong dig, two rare finds', text: 'For a steady hand: without a wrong dig, the last two finds are rare.', steady: 2 },
+  deep: { badge: 'It listens: two coins, hoard ×2', text: 'Dig quietly. Two coins, and a hoard that counts double.', coins: 2, factor: 2 },
+};
+export const ruleOf = (n) => (n >= 0 && n < TOTAL_MAPS ? RULES[ISLANDS[placeOf(n).island].id] ?? null : null);
+
 /* x and y place an island on the sea chart, from 0 to 1. look: what its last map unlocks. */
 export const ISLANDS = [
   { id: 'gull', name: 'Gull Rock', x: 0.17, y: 0.83, r: 0.8, sign: 'palm', look: 'sand',
@@ -59,6 +71,19 @@ export const ROUTES = [
   { name: 'The Way Home', text: 'You could sail it with your eyes shut. Please do not.', mix: [[10, HARD], [10, X], [12, D], [9, X]], special: 'giant' },
 ];
 export const routeOf = (i) => ROUTES[i % ROUTES.length];
+/* The page of the log that a finished route leaves behind */
+const PAGES = [
+  'Day nine. The water really is the colour of tea. Found a spoon, two rings, and a very calm gull.',
+  'She left a lantern in the window for thirty years. We rowed over and told her he made it. He had.',
+  'Nobody spoke for four days. On the fifth the cook said “soup”, and we all agreed it was a fine word.',
+  'Delivered: eleven crates of lemons. Reply received, by bottle: “Too many lemons.”',
+  'Every port on her route has a chair kept free. We sat in none of them.',
+  'Swung the lamp twice off the last buoy. Something under the water blinked twice back.',
+  'The longest way round has the best beaches. The queen marked each one with a small, neat crown.',
+  'Gull Rock again. The palm has grown. We carved a line in it, and set the kettle on.',
+];
+export const pageOf = (i) => PAGES[i % PAGES.length];
+
 export const routeName = (i) => routeOf(i).name + (i < ROUTES.length ? '' : ` ${Math.floor(i / ROUTES.length) + 1}`);
 export const starsOn = (voyage, island) =>
   Array.from({ length: PER_ISLAND }, (_, i) => voyage.stars[island * PER_ISLAND + i] ?? 0);
@@ -72,6 +97,7 @@ export const parMs = ({ size, difficulty }) => Math.round((size * size * PACE[di
 export const starsFor = ({ mistakes, timeMs, size, difficulty }) => [true, mistakes === 0, timeMs <= parMs({ size, difficulty })];
 
 export const LOOKS = [
+  { id: 'voyage', name: 'Changes with the island' },
   { id: 'cabin', name: 'Captain’s cabin' },
   ...ISLANDS.filter((i) => i.look).map((i) => ({
     id: i.look,

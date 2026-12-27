@@ -37,6 +37,10 @@ const SIGNS = {
   deep: '<path d="M-12 9c-1-9 1-15 6-15 4 0 4 5 1 5M0 9c-3-10-2-19 4-19 5 0 4 6 1 5M11 9c0-5-1-9 3-10" fill="none" stroke-width="2.200" stroke-linecap="round"/>',
 };
 
+/** An island's sign as a picture for CSS, in one colour. */
+export const signUrl = (id, colour) =>
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 -20 36 34"><g fill="${colour}" stroke="${colour}" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round">${SIGNS[id]}</g></svg>`)}")`;
+
 const SHIP = '<path d="M-12 4h24c-2 6-5 8-9 8H-4c-4 0-7-3-8-8z" fill="#4a2a14"/><path d="M-5 4v-17M5 4v-14" stroke-width="1.300"/><path d="M-10-10c5 2 7 2 10 0 1 5 1 8 0 11-3-2-6-2-10 0 2-4 2-7 0-11zM1-8c4 2 6 2 9 0 1 4 1 6 0 9-3-2-6-2-9 0 1-4 1-6 0-9z" fill="#f7ead0"/><path d="M-5-13c3-2 5 1 8-1v-4c-3 2-5-1-8 1z" fill="#a31f2b" stroke="none"/>';
 
 function compassRose(x, y, r) {
@@ -50,8 +54,28 @@ function compassRose(x, y, r) {
 
 const SERPENT = '<g fill="#d9bd85"><path d="M-30 6c1-13 13-13 14 0zM-12 6c1-17 16-17 17 0zM9 6c1-14 13-14 14 0z"/><path d="M27 6c-2-12 0-22 8-22 6 0 10 4 9 8l-9 1c-3 2-2 7-1 13z"/><path d="M-33 6c-3-5-7-6-10-5 3 1 4 3 5 5z"/></g><path d="M38-12h.1" stroke-width="2.400" stroke-linecap="round"/><path d="M-48 7c4-2 6 2 10 0s6 2 10 0 6 2 10 0 6 2 10 0 6 2 10 0 6 2 10 0 6 2 10 0 6 2 10 0" fill="none"/>';
 
+/** The kraken rises around a place: arms first, then the head. */
+function kraken(x, y, scale) {
+  const arms = [
+    ['M-34 40C-52 14-58-12-40-26c12-8 24 4 14 13', 0], ['M-14 44C-26 22-40 2-30-22c6-14 22-10 18 2', 0.25],
+    ['M16 44c10-22 26-40 16-64-6-13-21-9-17 3', 0.4], ['M36 40c20-22 26-48 8-64-11-9-24 1-15 11', 0.12],
+    ['M-52 42c-20-14-34-30-26-46 6-10 18-6 14 4', 0.5], ['M54 42c20-12 34-28 28-44-5-11-18-8-15 3', 0.6],
+  ];
+  const arm = ([d, wait]) => `<g style="--wait:${wait}s">
+    <path pathLength="1" d="${d}" stroke="#2a1020" stroke-width="13"/><path pathLength="1" d="${d}" stroke="#84405f" stroke-width="9.5"/>
+    <path pathLength="1" class="shine" d="${d}" stroke="#b76f86" stroke-width="3" transform="translate(-1.5 -1)"/></g>`;
+  return `<g class="kraken-art" transform="translate(${f(x)} ${f(y)}) scale(${f(scale)})" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <clipPath id="above-water"><path d="M-130-120H130V46H96q-8-7-16 0t-16 0q-8-7-16 0t-16 0q-8-7-16 0t-16 0q-8-7-16 0t-16 0q-8-7-16 0t-16 0q-8-7-16 0t-16 0H-130z"/></clipPath><g clip-path="url(#above-water)">
+    <g class="head"><path d="M-30 52c-4-14-22-30-20-56C-48-32-26-46 0-46s48 14 50 42c2 26-16 42-20 56z" fill="#84405f" stroke="#2a1020" stroke-width="3"/>
+      <path d="M-38-10c2-16 14-26 28-28" stroke="#b76f86" stroke-width="4"/><g fill="#5f2a48"><circle cx="16" cy="-30" r="3.5"/><circle cx="26" cy="-20" r="2.5"/><circle cx="6" cy="-36" r="2"/></g>
+      ${[-19, 19].map((ex) => `<ellipse cx="${ex}" cy="10" rx="11" ry="12.5" fill="#f3c64f" stroke="#2a1020" stroke-width="2.5"/><ellipse class="pupil" cx="${ex}" cy="10" rx="3" ry="9.5" fill="#1a0a14"/><circle cx="${ex - 4}" cy="4" r="2" fill="#fff8e0"/>`).join('')}
+      <path d="M-32-4l22 6M32-4L10 2" stroke="#2a1020" stroke-width="3.5"/></g>
+    ${arms.map(arm).join('')}
+    </g><path d="M-96 46q8-7 16 0t16 0q8-7 16 0t16 0q8-7 16 0t16 0q8-7 16 0t16 0q8-7 16 0t16 0q8-7 16 0t16 0" stroke="${INK}" stroke-width="2"/><path d="M-70 54q8-7 16 0t16 0M24 54q8-7 16 0t16 0" stroke="${INK}" stroke-width="1.4" opacity=".6"/></g>`;
+}
+
 /** voyage: { done, stars }. Returns the markup and where the islands are, for the buttons on top. */
-export function drawSeaChart(width, height, voyage, chosen, routes = 0) {
+export function drawSeaChart(width, height, voyage, chosen, routes = 0, finale = false) {
   const edge = 13;
   const w = width - 2 * edge;
   const h = height - 2 * edge;
@@ -95,10 +119,10 @@ export function drawSeaChart(width, height, voyage, chosen, routes = 0) {
   for (let x = 0; x < w / 14 - 1; x += 2) ticks.push(`M${f(edge + x * 14)} ${edge - 3.5}h14M${f(edge + x * 14)} ${f(height - edge + 3.5)}h14`);
   for (let y = 0; y < h / 14 - 1; y += 2) ticks.push(`M${edge - 3.5} ${f(edge + y * 14)}v14M${f(width - edge + 3.5)} ${f(edge + y * 14)}v14`);
 
-  const svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
+  let svg = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
     <defs><clipPath id="sheet"><rect x="${edge}" y="${edge}" width="${f(w)}" height="${f(h)}"/></clipPath></defs>
     <g clip-path="url(#sheet)"><path d="${lines}" stroke="${INK}" stroke-width=".6" opacity=".22"/>
-    ${compassRose(rose.x, rose.y, rose.r)}${voyage.done >= ISLANDS.length * PER_ISLAND ? `<text x="${f(rose.x)}" y="${f(rose.y + rose.r + 17 * unit)}" text-anchor="middle" font-size="${f(Math.max(12.5, 15.5 * unit))}" class="name">Open sea</text>` : ''}${legs.join('')}
+    <g class="open-sea">${compassRose(rose.x, rose.y, rose.r)}${voyage.done >= ISLANDS.length * PER_ISLAND ? `<text x="${f(rose.x)}" y="${f(rose.y + rose.r + 17 * unit)}" text-anchor="middle" font-size="${f(Math.max(12.5, 15.5 * unit))}" class="name">Open sea</text>` : ''}</g>${legs.join('')}
     ${islands.join('')}
     <g class="serpent" style="transform-origin:${f(edge + w * 0.35)}px ${f(edge + h * 0.385)}px"><g transform="translate(${f(edge + w * 0.35)} ${f(edge + h * 0.385)}) scale(${f(unit * 0.86)})" stroke="${INK}" stroke-width="1.200" stroke-linejoin="round" fill="none">${SERPENT}</g></g></g>
     ${Array.from({ length: Math.min(8, routes) }, (_, i) => {
@@ -112,5 +136,8 @@ export function drawSeaChart(width, height, voyage, chosen, routes = 0) {
     <rect x="${edge - 7}" y="${edge - 7}" width="${f(w + 14)}" height="${f(h + 14)}" fill="none" stroke="${INK}" stroke-width="1.400"/>
     <path d="${ticks.join('')}" stroke="${INK}" stroke-width="4" opacity=".75"/>
     <g class="sail-in"><g class="token" transform="translate(${f(at.cx + at.size * 1.25)} ${f(at.cy - at.size * 0.75)}) scale(${f(unit * 1.15)})"><g class="bob" stroke="${INK}" stroke-width="1" stroke-linejoin="round">${SHIP}</g></g></g></svg>`;
+  // Behind the ship, in front of everything else
+  const rising = finale ? kraken(Math.min(at.cx, width - edge - 125 * unit), at.cy + at.size * 1.6, unit * 1.35) : '';
+  svg = svg.replace('<g class="sail-in">', `${rising}<g class="sail-in">`);
   return { svg, rose, spots: spots.map(({ cx, cy, size }) => ({ x: cx, y: cy, r: Math.max(24, size * 1.3) })), legs: course, serpent: { x: edge + w * 0.35, y: edge + h * 0.385 } };
 }

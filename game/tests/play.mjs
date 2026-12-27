@@ -168,6 +168,31 @@ assert.equal(await page.locator('.cell[data-state="1"]').count(), 0);
 await page.evaluate(async () => { (await import('./js/store.js')).settings.autoCross = false; });
 await page.locator('#leave').tap();
 
+// Only the player crosses out: by default a dig marks nothing, and no island starts with crosses.
+await start({ size: 6, difficulty: 'easy', seed: 'HINT1' });
+await ready();
+await dig(generateLevel({ size: 6, difficulty: 'easy', seed: 'HINT1' }).solution[0]);
+assert.equal(await page.locator('.cell[data-state="1"]').count(), 0, 'a dig leaves no crosses by itself');
+await page.locator('#leave').tap();
+const { ruled, kept, left } = await page.evaluate(async () => {
+  const { ruleOf, TOTAL_MAPS } = await import('./js/voyage.js');
+  const store = await import('./js/store.js');
+  const { restoreBackup } = await import('./js/backup.js');
+  const before = { ...localStorage };
+  const save = (code, stage) => store.putSave({ level: { code }, stage });
+  save('voyage map', 9);
+  for (let i = 0; i < 9; i++) save(`free map ${i}`);
+  const kept = store.getSaves().map((s) => s.level.code);
+  restoreBackup({ 'hoardoku.sea': '{"sailed":0,"stars":[]}' }, localStorage);
+  const left = ['hoardoku.hoard', 'hoardoku.voyage', 'hoardoku.played', 'hoardoku.choice'].filter((key) => localStorage.getItem(key));
+  localStorage.clear();
+  for (const [key, value] of Object.entries(before)) localStorage.setItem(key, value);
+  return { ruled: Array.from({ length: TOTAL_MAPS }, (_, n) => ruleOf(n)?.badge).filter(Boolean).length, kept, left };
+});
+assert.equal(ruled, 35, 'every island after the first has its own rule');
+assert(kept.includes('voyage map') && !kept.includes('free map 0'), 'free maps never push out the voyage');
+assert.deepEqual(left, [], 'a copy replaces the progress instead of mixing with it');
+
 // A copy of the progress comes back complete, and a broken one is refused.
 const copied = await page.evaluate(async () => {
   const { makeBackup, readBackup } = await import('./js/backup.js');

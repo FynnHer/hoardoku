@@ -125,7 +125,7 @@ th:first-child { text-align: left; }
 @keyframes shake { 20%, 60% { transform: translateX(-8%); } 40%, 80% { transform: translateX(8%); } }
 @keyframes hop { to { transform: translateY(-14%); } }
 @keyframes spin { to { transform: rotateY(360deg); } }
-@keyframes fall { to { transform: translateY(900px) rotate(320deg); } }
+@keyframes fall { to { transform: translateY(900px) rotate(var(--turn, 320deg)); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
@@ -234,7 +234,7 @@ body { min-height: 100vh; min-height: 100dvh; background: linear-gradient(var(--
 .rule-strip { display: none; }
 @media (min-height: 720px) and (orientation: portrait), (min-height: 800px) {
   #game { --around: 420px; }
-  .rule-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; margin-bottom: 0; padding: 0; list-style: none; }
+  .rule-strip { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-evenly; gap: 8px; margin-top: 4px; margin-bottom: 0; padding: 0; list-style: none; }
   .rule-strip li { display: grid; justify-items: center; align-content: start; gap: 5px; color: #e2c79a; font-size: 15px; line-height: 1.15; text-align: center; text-shadow: 0 1px 2px #000; }
   .rule-strip svg { width: 38px; height: 38px; padding: 3px; border-radius: 2px; background: #e9cf98 url('../img/parchment.jpg') center / 400px; box-shadow: 0 2px 4px rgb(0 0 0 / .5); }
 }
@@ -244,7 +244,7 @@ body { min-height: 100vh; min-height: 100dvh; background: linear-gradient(var(--
   #game > .board-wrap { width: calc(100dvh - 44px - var(--safe-top) - var(--safe-bottom)); margin: 0 0 0 14px; align-self: center; }
 }
 
-.nudge svg { animation: nudge .22s !important; }
+.cell.nudge { animation: nudge .22s; }
 .won .cell[data-state='2'] .find { animation: hop .38s ease-out var(--hop, 0ms) 2 alternate; }
 .won .cell[data-state='1'] svg { opacity: .25; transition: opacity .5s; }
 .cell.fresh .find { animation-duration: .7s; }
@@ -608,9 +608,25 @@ input { -webkit-user-select: text; user-select: text; }
 @keyframes gulls { from { transform: translate(-40px, 62%); } to { transform: translate(110%, 12%); } }
 @keyframes dive { 0%, 70%, 100% { translate: 0 0; opacity: 1; } 80%, 90% { translate: 0 6px; opacity: 0; } }
 .sea-chart.kraken .drawing .serpent > g { animation: none; }
-.sea-chart.finale { box-shadow: inset 0 0 90px 30px rgb(30 8 30 / .8), 0 5px 10px rgb(0 0 0 / .55); }
-.sea-chart.finale .drawing { filter: sepia(.4) brightness(.72); transition: filter 1s; }
-.sea-chart.finale .serpent { transform: translate(var(--to-x), var(--to-y)) scale(2.4); }
+/* The ending: the chart grows dark, and it comes up around the ship */
+.sea-chart .drawing { transition: filter 1s; }
+.sea-chart.finale { box-shadow: inset 0 0 110px 40px rgb(30 8 30 / .85), 0 5px 10px rgb(0 0 0 / .55); }
+.sea-chart.finale .open-sea { opacity: 0; transition: opacity .6s; }
+.sea-chart.finale .isle, .sea-chart.finale .gulls, .sea-chart.finale .serpent { opacity: .25; transition: opacity 1s; }
+.kraken-art { visibility: hidden; }
+.finale .kraken-art { visibility: visible; }
+.finale .kraken-art path[pathLength] { stroke-dasharray: 1 1; animation: grow-arm 1.6s var(--wait) cubic-bezier(.3, .8, .4, 1) backwards; }
+.finale .kraken-art > g[style] { transform-box: fill-box; transform-origin: 50% 100%; animation: sway-arm 1.4s var(--wait) ease-in-out infinite alternate; }
+.finale .kraken-art .head { animation: rise-head 1.5s .9s cubic-bezier(.2, .9, .3, 1) backwards; }
+.finale .kraken-art .pupil { transform-box: fill-box; transform-origin: center; animation: stare 1.2s 2.5s backwards; }
+.finale .token .bob { animation: toss .5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes grow-arm { from { stroke-dashoffset: 1; } }
+@keyframes sway-arm { from { transform: rotate(-3deg); } to { transform: rotate(4deg); } }
+@keyframes rise-head { from { transform: translateY(96px); opacity: 0; } 30% { opacity: 1; } }
+@keyframes stare { from { transform: scaleX(3); } 60% { transform: scaleX(.6); } }
+@keyframes toss { from { transform: rotate(-9deg); } to { transform: rotate(10deg) translateY(-3px); } }
+.view > .island, .view > #sail, .view > .pair { transition: opacity .8s; }
+.ending .island, .ending #sail, .ending #view-play .pair { opacity: 0; pointer-events: none; }
 #finale[open] > p { animation: fade-in 1s backwards; }
 #finale[open] > p:nth-of-type(1) { animation-delay: .7s; }
 #finale[open] > p:nth-of-type(2) { animation-delay: 2.4s; }
@@ -657,6 +673,48 @@ button.switch i { font: 700 30px/1 var(--display); padding-right: 16px; }
 @keyframes curse { from { opacity: 1; } to { opacity: 0; } }
 @keyframes lift { from { opacity: 0; transform: scale(.4); } 30% { opacity: 1; } to { opacity: 0; transform: scale(1.5); } }
 
+/* The title, from the same picture the app opens with */
+.title-card { position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 4px; background: #1c100a; color: #f7e2b0; pointer-events: none; animation: title-out .6s 1.05s ease-in both; }
+.title-card .find { width: 150px; animation: title-chest .8s cubic-bezier(.2, 1.6, .4, 1); }
+.title-card b { font: 700 60px/1 var(--display); text-shadow: 0 1px 0 #a8670c, 0 2px 0 #7d4a08, 0 5px 0 #2b170d; animation: title-name .7s .15s ease-out backwards; }
+@keyframes title-out { to { opacity: 0; transform: scale(1.12); visibility: hidden; } }
+@keyframes title-chest { from { transform: scale(.6) rotate(-6deg); } }
+@keyframes title-name { from { opacity: 0; letter-spacing: .3em; } }
+
+/* The sign of the island, carved into the table */
+#game { position: relative; }
+#game::before { content: ''; position: absolute; z-index: -1; left: 50%; bottom: 4%; width: 300px; height: 280px; transform: translateX(-50%); background: var(--sign, none) center / contain no-repeat; opacity: .35; filter: drop-shadow(0 1.5px 0 rgb(255 205 140 / .35)); max-width: none; }
+#game { isolation: isolate; }
+
+.pages { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; line-height: 1.3; }
+.pages b { display: block; font: 600 21px/1.2 var(--display); }
+#log-table .none { text-align: left; border: 0; padding: 14px 0; }
+.looks { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.looks button { width: 100%; padding: 0; }
+.looks [data-look='voyage'] { background: #e4ca92; }
+.looks [data-look='voyage'] svg { width: 80%; height: 80%; opacity: 1; }
+.badge { font-size: 17px; }
+.star-total { min-width: 56px; justify-content: flex-end; min-height: 44px; }
+.star-total, .social-week button { position: relative; }
+.star-total::after, .social-week button::after { content: ''; position: absolute; inset: -5px -3px; }
+@media (max-height: 620px) {
+  #settings small { display: none; }
+  #settings .switch { min-height: 40px; }
+  #settings .volume { position: relative; width: 116px; margin: -34px 68px 8px auto; }
+  #rules .rule-top p, #rules .moves { font-size: 14.5px; line-height: 1.2; }
+  #rules .moves { gap: 2px 10px; margin: 6px 0; }
+  #rules > p { margin: 4px 0; }
+  .news small { display: none; }
+  .sheet .haul:has(li:nth-child(9)) li { flex-basis: 11%; }
+}
+@media (min-width: 700px) and (min-height: 800px) {
+  .screen, .home-body, .view { max-width: 720px; }
+  #game > * { max-width: 700px; }
+  .home-body { width: 100%; margin: 0 auto; }
+  .set-row .find { max-width: 84px; }
+  .sheet { width: 500px; }
+}
+
 /* Performance mode: nothing moves, nothing shimmers */
 [data-performance] body { background: #111; }
 [data-performance] #game { background: none; }
@@ -664,4 +722,4 @@ button.switch i { font: 700 30px/1 var(--display); padding-right: 16px; }
 [data-performance] .board-wrap { filter: none; }
 [data-performance] .board-wrap::before, [data-performance] .coins, [data-performance] #haul { display: none; }
 [data-performance] .cell[data-state='2'] { background: none; }
-[data-performance] .rule-strip { display: none; }
+[data-performance] .rule-strip, [data-performance] #game::before { display: none; }
