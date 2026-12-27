@@ -83,6 +83,20 @@ await page.locator('#progress-plot').click({ position: { x: 3, y: 40 } });
 assert.match(await page.locator('#progress-caption').textContent(), /^12×12 hard: 15:00, 2 wrong/);
 await shot('11-log-progress');
 
+// Five quick taps on the average time show the time spent on all maps, replays and lost ones too.
+const time = page.locator('#log-stats li').nth(4);
+for (let i = 0; i < 4; i++) await time.tap();
+assert(!(await page.locator('#playtime').isVisible()), 'four taps are not enough');
+await time.tap();
+await page.waitForSelector('#playtime[open]');
+const played = await read('playtime');
+assert.equal(played.since, null);
+const penalties = await page.evaluate(() => JSON.parse(localStorage.getItem('hoardoku.stats')).kinds['6-easy'].mistakes);
+assert(penalties > 0 && played.ms > 3000 && played.ms < 60_000, `real time only, no penalties: ${played.ms}`);
+assert.equal(await page.locator('#playtime-total').textContent(), `0 min ${Math.floor(played.ms / 1000)} s`);
+await shot('11-playtime');
+await page.locator('#playtime .primary').tap();
+
 // The numbers travel with a copy of the progress, and broken ones are refused.
 const copies = await page.evaluate(async () => {
   const { makeBackup, readBackup } = await import('./js/backup.js');
@@ -91,10 +105,11 @@ const copies = await page.evaluate(async () => {
   return {
     same: readBackup(makeBackup(localStorage))['hoardoku.stats'] === mine,
     broken: [withStats({ since: '<b>', kinds: {} }), withStats({ since: null, kinds: { '6-easy': { won: '<b>' } } })],
+    playtime: readBackup(makeBackup(localStorage))['hoardoku.playtime'] === localStorage.getItem('hoardoku.playtime'),
     runs: readBackup(makeBackup(localStorage))['hoardoku.runs'] === localStorage.getItem('hoardoku.runs'),
   };
 });
-assert.deepEqual(copies, { same: true, broken: [null, null], runs: true });
+assert.deepEqual(copies, { same: true, broken: [null, null], playtime: true, runs: true });
 
 // Someone who played before there were averages is told from when they count.
 await page.evaluate(() => {

@@ -122,6 +122,13 @@ export function recordStats({ size, difficulty, won, timed, timeMs, mistakes, hi
 const MAX_RUNS = 2000;
 export const getRuns = () => read('runs', []).map(([at, kind, ms, mistakes]) => ({ at, kind, ms, mistakes }));
 
+/* Real time with a map open and the clock running, without penalties. since: as for the stats. */
+export const getPlaytime = () => ({ ms: 0, since: null, ...read('playtime', null) });
+export function addPlaytime(ms) {
+  const { ms: before, since } = read('playtime', null) ?? { ms: 0, since: Object.keys(getBests()).length ? dateKey() : null };
+  write('playtime', { ms: before + ms, since });
+}
+
 /** All kinds of map added up. */
 export function sumStats({ kinds }) {
   const sum = { ...NO_STATS };

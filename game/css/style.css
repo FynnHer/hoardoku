@@ -209,7 +209,8 @@ body { min-height: 100vh; min-height: 100dvh; background: linear-gradient(var(--
 .haul .new::after { content: 'new'; position: absolute; right: -2px; top: -4px; padding: 0 5px 1px; border-radius: 6px; background: var(--blood); color: #fff1d6; font-size: 13px; font-weight: 800; line-height: 1.2; }
 .haul .r2, .haul .r3 { background: radial-gradient(#fff3bf, transparent 70%); }
 .promoted { font: 700 26px/1.15 var(--display); }
-#secret { text-align: center; }
+#secret, #playtime { text-align: center; }
+.log-stats { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 
 @keyframes bob { from { transform: rotate(-1.800deg) translateY(1px); } to { transform: rotate(1.800deg) translateY(-2px); } }
 @keyframes sink { 20% { transform: rotate(-6deg); } 35% { transform: rotate(8deg) translateY(6px); } 70%, 85% { transform: rotate(-14deg) translateY(130px); } }

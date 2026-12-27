@@ -1298,11 +1298,14 @@ function save() {
 
 let clockStart = null;
 let clockTimer = 0;
+let unsaved = 0; // time on the clock that is not in the total playtime yet
 
 function syncClock() {
   if (clockStart === null) return;
   const now = performance.now();
-  game.timeMs += Math.round(now - clockStart);
+  const passed = Math.round(now - clockStart);
+  game.timeMs += passed;
+  unsaved += passed;
   clockStart = now;
 }
 
@@ -1320,8 +1323,14 @@ function startClock() {
   renderClock();
 }
 
+function keepPlaytime() {
+  if (unsaved) store.addPlaytime(unsaved);
+  unsaved = 0;
+}
+
 function stopClock() {
   renderClock();
+  keepPlaytime();
   clockStart = null;
   clearInterval(clockTimer);
   renderTools();
@@ -1489,6 +1498,22 @@ function renderLog() {
     [maps ? `${Math.floor((sum.won / maps) * 100)}%` : '·', 'maps won'],
   ].map(([n, text]) => `<li><b>${n}</b>${text}</li>`).join('');
 }
+
+/* A secret: five quick taps on the average time tell how long you have played in all */
+let timeTaps = [];
+$('log-stats').onclick = ({ target }) => {
+  if (target.closest('li') !== $('log-stats').children[4]) return void (timeTaps = []);
+  const now = performance.now();
+  timeTaps = [...timeTaps.filter((t) => now - t < 3000), now];
+  if (timeTaps.length < 5) return;
+  timeTaps = [];
+  const { ms, since } = store.getPlaytime();
+  const minutes = Math.floor(ms / 60_000);
+  $('playtime-total').textContent = minutes < 60 ? `${minutes} min ${Math.floor(ms / 1000) % 60} s` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  $('playtime-info').textContent = `That is how long you have hunted for treasure${since ? ` since ${dayAndYear(since)}` : ''}, on every map, won, lost or left behind.`;
+  emitEvent('unlock');
+  $('playtime').showModal();
+};
 $('log-views').onclick = ({ target }) => {
   const view = target.closest('button')?.dataset.times;
   if (!view) return;
@@ -1717,7 +1742,10 @@ addEventListener('keydown', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause();
 });
-addEventListener('pagehide', save);
+addEventListener('pagehide', () => {
+  save();
+  keepPlaytime();
+});
 
 if (history.state?.map) history.replaceState(null, '');
 applySettings();
