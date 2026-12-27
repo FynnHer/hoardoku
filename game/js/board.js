@@ -96,6 +96,7 @@ export function createBoard(root, handlers) {
   }
 
   function show(level, options) {
+    letGoAll();
     ({ size, regions } = level);
     ({ letters, flat = false } = options);
     colours = assignColours(size, regions);
@@ -197,6 +198,16 @@ export function createBoard(root, handlers) {
     return press;
   }
 
+  /**
+   * Phones do not always say that a finger left, for example when the app closes under it.
+   * A press left behind would count as a second finger and stop all sliding and holding.
+   */
+  function letGoAll(ids = [...presses.keys()]) {
+    let slid = false;
+    for (const id of ids) if ((letGo(id)?.value ?? null) !== null) slid = true;
+    if (slid) handlers.strokeEnd();
+  }
+
   function stopHolding({ ring, hold, start }) {
     clearTimeout(ring);
     clearTimeout(hold);
@@ -204,11 +215,16 @@ export function createBoard(root, handlers) {
   }
 
   root.addEventListener('pointerdown', (e) => {
-    lastPointer = performance.now();
+    lastPointer = e.timeStamp;
+    if (e.isPrimary) letGoAll(); // the first finger on the glass, so no other can still be there
     if (e.button > 0 || presses.size > 1) return;
     const cell = cellAt(e.clientX, e.clientY);
     if (cell < 0) return;
-    root.setPointerCapture(e.pointerId);
+    try {
+      root.setPointerCapture(e.pointerId);
+    } catch {
+      // The finger is already gone again. Its tap still counts.
+    }
     const ring = setTimeout(() => cells[cell]?.classList.add('holding'), 160);
     const hold = setTimeout(() => {
       const press = presses.get(e.pointerId);
@@ -245,7 +261,7 @@ export function createBoard(root, handlers) {
   });
 
   root.addEventListener('pointerup', (e) => {
-    lastPointer = performance.now();
+    lastPointer = e.timeStamp;
     const press = letGo(e.pointerId);
     if (!press) return;
     if (press.value === null) handlers.tap(press.start, press.at);
@@ -256,10 +272,27 @@ export function createBoard(root, handlers) {
     if ((letGo(e.pointerId)?.value ?? null) !== null) handlers.strokeEnd();
   });
 
+  // Whatever the phone kept to itself: without a finger on the glass, or in the background, nothing is pressed.
+  for (const type of ['touchend', 'touchcancel']) {
+    addEventListener(type, (e) => {
+      const ids = [...presses.keys()];
+      if (!e.touches.length && ids.length) setTimeout(letGoAll, 0, ids); // pointerup goes first
+    }, { capture: true, passive: true });
+  }
+  addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) letGoAll([...presses.keys()].slice(0, -1));
+  }, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => letGoAll());
+  addEventListener('pagehide', () => letGoAll());
+  addEventListener('blur', () => letGoAll());
+  root.addEventListener('lostpointercapture', (e) => {
+    if ((letGo(e.pointerId)?.value ?? null) !== null) handlers.strokeEnd();
+  });
+
   // Screen readers and switch controls click without touching.
   root.addEventListener('click', (e) => {
     const a = cells.indexOf(e.target.closest('.cell'));
-    if (a < 0 || performance.now() - lastPointer <= 700) return;
+    if (a < 0 || e.timeStamp - lastPointer <= 700) return;
     handlers.tap(a);
     handlers.assist();
   });

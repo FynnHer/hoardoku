@@ -527,8 +527,8 @@ function change(entries) {
   return undo;
 }
 
-let lastTap = { cell: -1, at: 0 };
-const forgetTap = () => (lastTap.cell = -1);
+let lastTap = { cell: -1, crossed: -1, at: 0 };
+const forgetTap = () => (lastTap = { cell: -1, crossed: -1, at: 0 });
 let digging = false; // the spade button: one tap digs
 
 /** One tap sets or removes a mark. A quick second tap on the same field digs. */
@@ -545,7 +545,9 @@ function tap(a, now = performance.now()) {
     return;
   }
   // Two quick taps on a cross only take it away and put it back. They never dig.
-  lastTap = { cell: game.cells[a] === MARK ? -1 : a, at: now };
+  const backAgain = lastTap.crossed === a && now - lastTap.at < DOUBLE_TAP_MS;
+  const crossed = game.cells[a] === MARK;
+  lastTap = { cell: crossed ? -1 : a, crossed: crossed ? a : -1, at: now };
   if (game.cells[a] === SKULL) say('You dug here and found nothing. The red cross stays, so you remember.');
   if (game.cells[a] > MARK) return;
   if (!game.pendingHint) say('');
@@ -553,6 +555,7 @@ function tap(a, now = performance.now()) {
   game.history.push(change([[a, marking ? MARK : EMPTY]]));
   emitEvent(marking ? 'mark' : 'unmark');
   afterMove();
+  if (backAgain && game.mode !== 'tutorial') say('A cross protects a field. Tap once to remove it, then double tap to dig.');
 }
 
 function tryDig(a) {
