@@ -10,6 +10,7 @@
   --m-metal: url('../img/materials/brass.jpg');
   --gilt: #c9983f;
   --hide: #4a2a1a;
+  --glaze: color-mix(in srgb, var(--tint) 42%, transparent);
 }
 [data-look='sand'] { --hide: #6b4a26; }
 [data-look='dawn'] { --hide: #4d4146; }
@@ -21,7 +22,7 @@
 [data-look='deep'] { --hide: #342e52; }
 
 /* The table */
-body { background: linear-gradient(var(--tint), var(--tint)), #22140d url('../img/materials/table.jpg') 0 0 / 640px; background-blend-mode: var(--blend), normal; }
+body { background: linear-gradient(var(--glaze), var(--glaze)), #22140d url('../img/materials/table.jpg') 0 0 / 640px; background-blend-mode: var(--blend), normal; }
 #game { background: radial-gradient(ellipse 95% 60% at 50% 46%, var(--lamp), transparent 70%), radial-gradient(ellipse at 50% 45%, transparent 40%, rgb(0 0 0 / .6)); }
 
 /* Paper: darker and browner towards the edges, as if it had been handled */
@@ -29,7 +30,7 @@ body { background: linear-gradient(var(--tint), var(--tint)), #22140d url('../im
   background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(110 62 22 / .3)), #e4cc9c var(--m-paper) center / 420px;
 }
 .rule-strip svg { background-size: auto, 200px; }
-#settings form { background: #e4cc9c var(--m-paper) center bottom / 420px; }
+#settings form { background: #dcc08c var(--m-paper) center bottom / 420px; -webkit-mask: linear-gradient(transparent, #000 16px); mask: linear-gradient(transparent, #000 16px); }
 
 /* Red leather with a gilt line, like the spine of a log book */
 .primary, .sheet .primary {
@@ -60,7 +61,7 @@ body { background: linear-gradient(var(--tint), var(--tint)), #22140d url('../im
 /* Worn brass */
 .chips button[aria-pressed='true'], .tools .active, .tools button[aria-pressed='true'], .badge,
 .home-body .social-button:not(.social-quiet), .news button, .social-week .found, .social-month .found {
-  background: #d3a24a var(--m-metal) center / 180px;
+  background: #c1954a var(--m-metal) center / 70px;
   background-blend-mode: hard-light;
   color: var(--paper-ink);
   text-shadow: 0 1px 0 rgb(255 240 200 / .5);
@@ -96,9 +97,85 @@ body { background: linear-gradient(var(--tint), var(--tint)), #22140d url('../im
 
 /* A compass lies on the free part of the table, half out of the picture. A background can't widen the page. */
 @media (orientation: portrait) and (min-height: 760px) {
-  html:not([data-performance]) #game {
+  html:not([data-performance]) #game:not(:has(> .message.long)) {
     background: url('../img/materials/compass.webp') calc(100% + 72px) calc(100% - 84px) / 132px auto no-repeat,
       radial-gradient(ellipse 95% 60% at 50% 46%, var(--lamp), transparent 70%), radial-gradient(ellipse at 50% 45%, transparent 40%, rgb(0 0 0 / .6));
   }
 }
 #win .plain, #win .social-button { border-radius: 4px; }
+
+/* Torn like a real sheet: mostly straight, with a few tears */
+.sheet, .paper, .home-body .social-card, .board-wrap::before {
+  clip-path: polygon(0.0% 1.2px, 4.0% 1.4px, 8.0% 1.7px, 12.0% 1.6px, 16.0% 1.6px, 20.0% 1.5px, 24.0% 1.6px, 28.0% 1.6px, 32.0% 1.7px, 36.0% 1.4px, 40.0% 1.7px, 44.0% 1.7px, 48.0% 1.8px, 52.0% 1.8px, 56.0% 1.7px, 60.0% 1.9px, 64.0% 2.4px, 68.0% 3.1px, 72.0% 5.0px, 76.0% 3.6px, 80.0% 2.1px, 84.0% 1.7px, 88.0% 1.8px, 92.0% 1.7px, 96.0% 1.3px, 100.0% 1.2px, calc(100% - 1.2px) 3.4%, calc(100% - 1.3px) 6.9%, calc(100% - 1.1px) 10.3%, calc(100% - 1.2px) 13.8%, calc(100% - 1.2px) 17.2%, calc(100% - 1.0px) 20.7%, calc(100% - 1.0px) 24.1%, calc(100% - 1.1px) 27.6%, calc(100% - 1.8px) 31.0%, calc(100% - 4.9px) 34.5%, calc(100% - 2.1px) 37.9%, calc(100% - 1.0px) 41.4%, calc(100% - 0.8px) 44.8%, calc(100% - 0.9px) 48.3%, calc(100% - 0.9px) 51.7%, calc(100% - 0.9px) 55.2%, calc(100% - 0.8px) 58.6%, calc(100% - 0.9px) 62.1%, calc(100% - 1.0px) 65.5%, calc(100% - 0.9px) 69.0%, calc(100% - 1.0px) 72.4%, calc(100% - 1.1px) 75.9%, calc(100% - 1.3px) 79.3%, calc(100% - 1.1px) 82.8%, calc(100% - 1.2px) 86.2%, calc(100% - 1.2px) 89.7%, calc(100% - 1.2px) 93.1%, calc(100% - 1.1px) 96.6%, calc(100% - 1.2px) 100.0%, 97.0% calc(100% - 1.2px), 93.9% calc(100% - 1.1px), 90.9% calc(100% - 1.0px), 87.9% calc(100% - 2.3px), 84.8% calc(100% - 5.3px), 81.8% calc(100% - 6.1px), 78.8% calc(100% - 4.5px), 75.8% calc(100% - 3.7px), 72.7% calc(100% - 3.7px), 69.7% calc(100% - 1.9px), 66.7% calc(100% - 1.4px), 63.6% calc(100% - 1.3px), 60.6% calc(100% - 1.6px), 57.6% calc(100% - 1.7px), 54.5% calc(100% - 2.0px), 51.5% calc(100% - 1.8px), 48.5% calc(100% - 2.0px), 45.5% calc(100% - 1.3px), 42.4% calc(100% - 1.1px), 39.4% calc(100% - 4.3px), 36.4% calc(100% - 3.3px), 33.3% calc(100% - 2.4px), 30.3% calc(100% - 1.4px), 27.3% calc(100% - 1.7px), 24.2% calc(100% - 2.0px), 21.2% calc(100% - 2.3px), 18.2% calc(100% - 2.3px), 15.2% calc(100% - 2.1px), 12.1% calc(100% - 1.9px), 9.1% calc(100% - 1.7px), 6.1% calc(100% - 1.4px), 3.0% calc(100% - 1.2px), 0.0% calc(100% - 1.2px), 1.3px 96.0%, 1.4px 92.0%, 1.6px 88.0%, 1.5px 84.0%, 1.6px 80.0%, 1.6px 76.0%, 1.6px 72.0%, 1.6px 68.0%, 1.4px 64.0%, 1.4px 60.0%, 1.3px 56.0%, 1.2px 52.0%, 1.1px 48.0%, 1.0px 44.0%, 0.9px 40.0%, 1.0px 36.0%, 1.2px 32.0%, 1.2px 28.0%, 2.9px 24.0%, 4.7px 20.0%, 2.0px 16.0%, 1.2px 12.0%, 1.2px 8.0%, 1.2px 4.0%);
+}
+
+/* A field with a find is bare paper, not a glow */
+.cell[data-state='2'] { background: radial-gradient(ellipse at 50% 55%, rgb(94 58 20 / .16), transparent 70%), #f4e6c1; border-radius: 3px; }
+.set-row .r2:not(.unknown), .set-row .r3:not(.unknown), .big.r2, .big.r3, .haul .r2, .haul .r3 { background: none; }
+
+/* Words stamped into the leather instead of icons */
+.tools button svg, .tabs button svg { display: none; }
+.tools button span { font: 600 18px/1.05 var(--display); }
+#hint-count { top: 7px; right: 10px; }
+.tabs button { min-height: 46px; font: 600 21px/1 var(--display); color: #a98553; text-shadow: 0 -1px 0 rgb(0 0 0 / .8), 0 1px 0 rgb(255 220 160 / .12); }
+.tabs [aria-selected='true'] { color: #f3cd7f; }
+
+/* A box to cross with the pen */
+.switch input, .switch input:checked { width: 30px; height: 30px; border-radius: 2px; background: rgb(255 246 220 / .35); box-shadow: inset 0 0 0 1.8px #3b1f0e; }
+.switch input::before { left: -3px; top: -5px; width: 38px; height: 38px; border-radius: 0; box-shadow: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 38'%3E%3Cpath d='M8 9c5 5 13 15 22 21-8-8-15-17-20-22zM31 6C24 12 13 22 8 32c8-9 16-17 24-24z' fill='%23a31f2b' stroke='%23a31f2b' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain; opacity: 0; transform: scale(1.3); transition: opacity .12s, transform .12s; }
+.switch input:checked::before { opacity: 1; transform: none; }
+
+/* A small ink stamp */
+.haul .new::after { background: #efdcb2; color: #a31f2b; border-radius: 1px; box-shadow: inset 0 0 0 1.5px #a31f2b; transform: rotate(-7deg); }
+
+.win-stars .won svg { fill: #bf8424; stroke: #54300a; }
+.meter::before { background: #b27a22 var(--m-metal) center / 180px; background-blend-mode: hard-light; }
+
+/* The table stays free of signs */
+#game::before { display: none; }
+
+/* The pause sheet: the ship sails above the words */
+.cover::before { top: 6%; height: 30%; }
+.cover { align-content: end; padding-bottom: 14%; }
+.cover.loading { align-content: center; padding-bottom: 24px; }
+.cover.loading::before { display: none; }
+
+.sea-chart .far { opacity: .62; }
+.sea-chart .wash { mix-blend-mode: multiply; }
+.sea-chart .name { stroke-width: 4px; }
+
+/* Stamps lie beside the piece, not on it */
+.haul li { padding: 8px 4px 0; }
+.haul .new::after { right: -7px; top: -7px; font-size: 11.5px; }
+
+/* The maps of an island: seals on a dotted course instead of boxes */
+.stops:not(.route) { position: relative; }
+.stops:not(.route)::before { content: ''; position: absolute; left: 9%; right: 9%; top: 19px; border-top: 2px dotted rgb(74 42 20 / .55); }
+.stops button, .stops .golden, .stops .giant, .stops .cursed, .stops [aria-pressed='true'] { background: none; box-shadow: none; }
+.stops button { align-content: start; gap: 3px; }
+.stops button b { position: relative; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%; background: #e6cf9f; box-shadow: inset 0 0 0 1.6px #4a2a14; color: var(--paper-ink); font-size: 21px; }
+.stops button:nth-child(even) b { border-radius: 52% 48% 47% 53% / 48% 53% 47% 52%; }
+.stops .golden b { background: #d7ab54; }
+.stops .giant b { background: #9db59b; }
+.stops .cursed b { background: #b394b8; }
+.stops [aria-pressed='true'] b { background: #97202a; color: #ffe9c4; box-shadow: inset 0 0 0 2px #6d0f1a, inset 1px 2px 0 3px rgb(255 190 160 / .22), 0 2px 3px rgb(43 23 13 / .45); }
+.stops button:disabled { opacity: 1; }
+.stops button:disabled b { width: 22px; height: 22px; margin: 8px 0; box-shadow: inset 0 0 0 1.4px rgb(74 42 20 / .6); }
+.stops button:disabled b svg, .stops button:disabled span { display: none; }
+
+/* Words and an old printer's hand at the top of a map */
+.bar .icon svg { display: none; }
+.bar .icon { width: auto; min-width: 47px; padding: 0 3px; font: 600 18px/1 var(--display); color: #f3dfb2; text-shadow: 0 1px 2px #000; }
+#pause::after { content: 'Pause'; }
+.bar [data-audio-mute]::after { content: 'Sound'; }
+.bar [data-audio-mute][aria-pressed='true']::after { text-decoration: line-through 2px; opacity: .6; }
+#leave::after { content: ''; display: block; width: 44px; height: 27px; background: url('../img/materials/back.webp') center / contain no-repeat; filter: drop-shadow(0 1px 1px #000); }
+.finger svg path { display: none; }
+.finger svg { background: url('../img/materials/hand.webp') center / contain no-repeat; aspect-ratio: 1; }
+
+/* Sliders: an inked line and a brass knob */
+#settings .volume { appearance: none; -webkit-appearance: none; background: linear-gradient(#4a2a14, #4a2a14) center / 100% 2px no-repeat; }
+#settings .volume::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: #c1954a var(--m-metal) center / 70px; background-blend-mode: hard-light; box-shadow: inset 0 1px 0 #ffeebc, inset 0 -1.5px 0 #6d4409, 0 2px 3px rgb(43 23 13 / .5); }
+#settings .volume::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #c1954a; box-shadow: inset 0 1px 0 #ffeebc, inset 0 -1.5px 0 #6d4409, 0 2px 3px rgb(43 23 13 / .5); }
+
+.social-week button, .social-month button { border-radius: 1px; }

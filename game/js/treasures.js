@@ -114,18 +114,19 @@ const variantOf = ({ kind, variant, metal = 0, gem = 0 }) => variant ?? [0, 0, 0
  * Picks a treasure at random, never the same kind twice on one map until all
  * are used. `owned` is { kindId: [count per variant] }; new ones are a little more
  * likely. Harder maps hold more rare finds, and the last treasure of a map dug
- * without hints or mistakes (`rareForSure`) is always one.
+ * without hints or mistakes (`rareForSure`) is always one. Golden maps draw `fromAnywhere`, or they would repeat themselves.
  */
 const RARE_SHARE = { easy: 0.08, medium: 0.14, hard: 0.2, expert: 0.28 };
 
-export function drawTreasure(onThisMap, owned, difficulty, rareForSure) {
+export function drawTreasure(onThisMap, owned, difficulty, rareForSure, fromAnywhere = false) {
   const roll = Math.random() * (rareForSure ? RARE_SHARE[difficulty] : 1);
   const rarity = roll < RARE_SHARE[difficulty] / 9 ? 3 : roll < RARE_SHARE[difficulty] ? 2 : 1;
-  const here = KINDS.filter((k) => k.id !== SECRET_KIND && LEVELS.indexOf(liesOn(k.id)) <= LEVELS.indexOf(difficulty));
+  const here = KINDS.filter((k) => k.id !== SECRET_KIND && (fromAnywhere || LEVELS.indexOf(liesOn(k.id)) <= LEVELS.indexOf(difficulty)));
   const best = Math.min(rarity, Math.max(...here.map((k) => k.rarity)));
   const pool = here.filter((k) => k.rarity === best);
   const fresh = pool.filter((k) => !onThisMap.includes(k.id));
-  const options = fresh.length ? fresh : pool;
+  const others = here.filter((k) => k.rarity > 1 === best > 1 && !onThisMap.includes(k.id));
+  const options = [fresh, others, pool].find((list) => list.length);
   const unseen = options.filter((k) => !owned[k.id]);
   const kind = unseen.length && Math.random() < 0.1 ? any(unseen) : any(options);
   return { kind: kind.id, variant: drawVariant(kind) };

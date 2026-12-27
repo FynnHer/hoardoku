@@ -348,6 +348,13 @@ const board = createBoard($('board'), {
     forgetTap();
     tryDig(a);
   },
+  assist: () => {
+    if (store.settings.digButton) return;
+    store.settings.digButton = true;
+    store.saveSettings();
+    renderTools();
+    say('The Dig button is on now. Press it, then a field, to dig there.');
+  },
   treasureArt: (a) => !store.settings.performance && game?.finds[a] && drawingOf(game.finds[a]),
   stateOf: (a) => game?.cells[a] ?? EMPTY,
 });
@@ -453,6 +460,9 @@ function stopGame() {
   if (game) {
     stopClock();
     save();
+    // A map without a single move is not worth coming back to. Timed maps keep their clock.
+    const timed = game.mode === 'daily' || game.mode === 'challenge';
+    if (!timed && !game.history.length && !game.hintsUsed) store.dropSave(game.level.code);
     store.setOpenMap(null);
   }
   game = null;
@@ -560,17 +570,29 @@ function clearMarks() {
 
 /** Shows at the clock what a wrong dig or a hint has cost. */
 function flashPenalty(ms) {
+  const shown = document.querySelector('.penalty'); // two in a row are added up
+  const total = ms + Number(shown?.dataset.ms ?? 0);
+  shown?.remove();
   const note = document.createElement('span');
   note.className = 'penalty';
-  note.textContent = `+${formatTime(ms)}`;
+  note.dataset.ms = total;
+  note.textContent = `+${formatTime(total)}`;
   $('clock').parentElement.append(note);
   setTimeout(() => note.remove(), 1600);
 }
+
+let keepMessage = false; // the lesson waits one move, so that a mistake is explained
 
 function dig(a) {
   if (!treasureAt(a)) {
     change([[a, SKULL]]);
     board.shake(a);
+    if (game.mode === 'tutorial') {
+      emitEvent('mistake', { livesLeft: game.lives });
+      say('Nothing here. In this lesson a wrong dig costs nothing, but later it costs a coin. Look at the framed fields.');
+      keepMessage = true;
+      return;
+    }
     game.lives--;
     emitEvent('mistake', { livesLeft: game.lives });
     const penalty = ruleOf(game.stage)?.penalty ?? DIG_PENALTY_MS;
@@ -585,7 +607,7 @@ function dig(a) {
   const owned = store.getHoard().counts;
   const rule = ruleOf(game.stage);
   const last = onThisMap.length >= game.level.size - (rule?.steady ?? 1);
-  const find = drawTreasure(onThisMap, owned, game.level.difficulty, game.special === 'golden' || Math.random() < (rule?.rare ?? 0) || (last && !game.hintsUsed && !game.cells.includes(SKULL)));
+  const find = drawTreasure(onThisMap, owned, game.level.difficulty, game.special === 'golden' || Math.random() < (rule?.rare ?? 0) || (last && !game.hintsUsed && !game.cells.includes(SKULL)), game.special === 'golden');
   game.finds[a] = find;
   change([[a, CHEST]]);
   const done = cellsWith(CHEST).length;
@@ -692,16 +714,31 @@ function applyHint() {
   afterMove();
 }
 
+/** In the lesson a cross on a treasure is pointed out, but not while it may become a double tap. */
+let crossCheck = 0;
+function checkCrosses() {
+  clearTimeout(crossCheck);
+  if (game?.mode !== 'tutorial') return;
+  crossCheck = setTimeout(() => {
+    const wrong = canPlay() && game.mode === 'tutorial' ? cellsWith(MARK).find(treasureAt) : undefined;
+    if (wrong === undefined) return;
+    board.point(wrong, 'tap');
+    say('This field can still hold a treasure, so the cross is wrong. Tap it to take it away.');
+  }, 600);
+}
+
 /** Walks a new player through the first two treasures, one step at a time. */
 function guide() {
   if (!game || game.mode !== 'tutorial' || game.guided) return;
+  const tell = keepMessage ? () => {} : say;
+  keepMessage = false;
   const { size, regions } = game.level;
   const chests = cellsWith(CHEST);
   if (chests.length > 1) {
     game.guided = true;
     board.highlight();
     board.point(null);
-    say('The rest is yours. You never have to guess, and on this map hints are free.');
+    tell('The rest is yours. You never have to guess, and on this map hints are free.');
     return;
   }
   const around = chests.flatMap(ruledOutBy).filter((a) => game.cells[a] === EMPTY);
@@ -709,14 +746,19 @@ function guide() {
     board.highlight([...chests, ...around], around);
     const beside = around.findIndex((a) => around.includes(a + 1) && Math.floor(a / size) === Math.floor((a + 1) / size));
     board.point(around[Math.max(0, beside)], beside < 0 ? 'tap' : 'swipe');
-    say('Found! Its row, column, colour and neighbours are empty now. Swipe across the framed fields.');
+    tell('Found! Its row, column, colour and neighbours are empty now. Swipe across the framed fields.');
     return;
   }
   const step = nextStep(size, regions, chests, [...cellsWith(MARK).filter((a) => !treasureAt(a)), ...cellsWith(SKULL)]);
   const focus = step.place === undefined ? step.remove : [step.place];
   board.highlight([...cellsOfUnits([...step.units, ...step.targets], size, regions), ...focus], focus);
   board.point(focus.find((a) => game.cells[a] === EMPTY) ?? focus[0], step.place === undefined ? 'tap' : 'double');
-  say(step.place === undefined ? `${shortStep(step, size, board.colourName)} Tap the framed fields.` : 'Only one field is left here. Double tap it to dig.');
+  if (game.cells[step.place] === MARK) {
+    board.point(step.place, 'tap');
+    tell('There is a treasure under this cross. Tap it to take the cross away.');
+    return;
+  }
+  tell(step.place === undefined ? `${shortStep(step, size, board.colourName)} Tap the framed fields.` : 'Only one field is left here. Double tap it to dig, or hold it.');
 }
 
 /* End of a game */
@@ -741,7 +783,7 @@ function win() {
   const mistakes = done.cells.filter((c) => c === SKULL).length;
   const learning = done.mode === 'tutorial';
   const { best, previous, isRecord } = store.recordWin(size, difficulty, done.timeMs, done.attempt === 1 && !learning);
-  const flawless = learning ? store.getFlawless() : store.recordFlawless(!mistakes && !done.hintsUsed);
+  const flawless = learning || done.attempt > 1 ? store.getFlawless() : store.recordFlawless(!mistakes && !done.hintsUsed);
   const news = []; // what else this map brought
 
   $('win-time').textContent = formatTime(done.timeMs, fast);
@@ -791,7 +833,7 @@ function win() {
     : routeDone ? `${routeDone} is sailed`
     : done.special === 'cursed' ? 'Curse broken'
     : isRecord && previous ? 'New record'
-    : !mistakes && !done.hintsUsed ? 'Flawless'
+    : !mistakes && !done.hintsUsed && done.attempt === 1 ? 'Flawless'
     : 'Hoard found';
   if (promoted) emitEvent('rank');
   if (isRecord && previous) emitEvent('record');
@@ -1182,6 +1224,7 @@ function afterMove() {
   renderStatus();
   save();
   if (!game.pendingHint) guide();
+  checkCrosses();
   if (!game?.pendingHint) teach();
 }
 
@@ -1249,6 +1292,7 @@ function stopClock() {
 /** Hides the board. text null uncovers it again. */
 function cover(text, canResume = true) {
   $('cover').hidden = text === null;
+  $('board').inert = text !== null; // no reading or reaching fields under the cover
   $('cover').classList.toggle('loading', !canResume);
   $('cover-text').textContent = text ?? '';
   $('resume').hidden = !canResume;

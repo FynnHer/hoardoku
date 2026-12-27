@@ -8,11 +8,13 @@ Open Access images of public domain works, released under CC0 1.0. Backgrounds w
 
 | Piece | Date | Used in | Source |
 |---|---|---|---|
-| Hourglass | 18th century | finds.webp | https://www.metmuseum.org/art/collection/search/202374 |
+| Half-hour sandglass | ca. 1500–25 | finds.webp | https://www.metmuseum.org/art/collection/search/191871 |
 | Lantern | 18th century | finds.webp | https://www.metmuseum.org/art/collection/search/205308 |
 | Lantern, M'Cord & Shiner | 1825–31 | finds.webp | https://www.metmuseum.org/art/collection/search/16306 |
 | Lantern | 1700–1900 | finds.webp | https://www.metmuseum.org/art/collection/search/4735 |
-| A Prospect of the Most Famous Parts of the World: Viz. Asia, Affrica, Europe, America, with...Grecia, Roman Empire, Germanie, Bohemia, France, Belgia, Spaine, Italie, Hungarie, Denmarke, Poland, Persia...Together with...Great Brittaines empire, John Speed | 1631 | finds.webp | https://www.metmuseum.org/art/collection/search/336314 |
+| A Prospect of the Most Famous Parts of the World: Viz. Asia, Affrica, Europe, America, with...Grecia, Roman Empire, Germanie, Bohemia, France, Belgia, Spaine, Italie, Hungarie, Denmarke, Poland, Persia...Together with...Great Brittaines empire, John Speed | 1631 | chart.webp (compass rose) and finds.webp | https://www.metmuseum.org/art/collection/search/336314 |
+| Map of Greece, from "Speculum Romanae Magnificentiae", Sebastiano di Re | mid-16th century | chart.webp and wash.webp (islands and ship) and waves.webp | https://www.metmuseum.org/art/collection/search/403169 |
+| Jonah Cast on Shore by the Fish, from "The Story of Jonah", Maerten de Vos | ca. 1585 | chart.webp (sea monster) | https://www.metmuseum.org/art/collection/search/645221 |
 | Portable horizontal sundial, Jacques Lucas | probably before 1681 | finds.webp | https://www.metmuseum.org/art/collection/search/188861 |
 | Pilgrim bottle | 17th–18th century | finds.webp | https://www.metmuseum.org/art/collection/search/186466 |
 | Brooch, Tiffany & Co. | ca. 1900 | finds.webp | https://www.metmuseum.org/art/collection/search/1025 |
@@ -48,9 +50,9 @@ Open Access images of public domain works, released under CC0 1.0. Backgrounds w
 | Figure pendant, International or Initial Style artist(s) | 400–900 CE | finds.webp | https://www.metmuseum.org/art/collection/search/309422 |
 | Stylized Figure Pendant, Darién artist(s) | 1 - 900 CE | finds.webp | https://www.metmuseum.org/art/collection/search/309957 |
 | Figure pendant, Tairona artist(s) | 900–1600 CE | finds.webp | https://www.metmuseum.org/art/collection/search/316691 |
-| Skull Pendant | 13th–early 16th century | finds.webp | https://www.metmuseum.org/art/collection/search/307664 |
+| Watch, Pierre Landré | ca. 1630–40 | finds.webp | https://www.metmuseum.org/art/collection/search/194165 |
 | Naues Mercantoriæ Hollandicæ, vulgo, VLIET (A Dutch freighter), Wenceslaus Hollar | 1647 | ship.webp | https://www.metmuseum.org/art/collection/search/361528 |
-| Female Figure with Anchor, Anonymous, French, 18th century | 18th century | paper.jpg (blank part of the sheet) | https://www.metmuseum.org/art/collection/search/356281 |
+| Female Figure with Anchor, Anonymous, French, 18th century | 18th century | paper.jpg and grain.jpg (blank part of the sheet) | https://www.metmuseum.org/art/collection/search/356281 |
 
 ## Poly Haven
 
@@ -69,3 +71,7 @@ Scans and 3D models, CC0 1.0 (https://polyhaven.com/license).
 | https://polyhaven.com/a/brown_photostudio_02 | lighting of the rendered pieces |
 
 The spyglass, anchor, starfish and pearl were modelled for Hoardoku and rendered with the scanned surfaces above.
+
+## Type
+
+hand.webp and back.webp show the printer's hand from IM FELL DW Pica, the revival of the 17th century Fell types by Igino Marini (https://iginomarini.com/fell/), SIL Open Font License 1.1.

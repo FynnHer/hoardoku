@@ -694,15 +694,21 @@ button.switch i { font: 700 30px/1 var(--display); padding-right: 16px; }
 .looks [data-look='voyage'] { background: #e4ca92; }
 .looks [data-look='voyage'] svg { width: 80%; height: 80%; opacity: 1; }
 .badge { font-size: 17px; }
+@media (max-height: 760px) and (orientation: portrait) {
+  #settings small { display: none; }
+  #settings .switch { min-height: 40px; }
+  #settings .pair .plain { white-space: nowrap; padding-left: 0; padding-right: 0; }
+  #settings .volume { position: relative; width: 116px; margin: -34px 68px 8px auto; }
+}
+@media (max-height: 620px) {
+  #settings .switch { min-height: 38px; }
+}
+.sheet a { color: var(--blood); font-weight: 700; }
 .star-total { min-width: 56px; justify-content: flex-end; min-height: 44px; }
 .star-total, .social-week button { position: relative; }
 .star-total::after, .social-week button::after { content: ''; position: absolute; inset: -5px -3px; }
 @media (max-height: 620px) {
-  #settings small { display: none; }
-  #settings .switch { min-height: 40px; }
-  #settings .pair .plain { white-space: nowrap; padding-left: 0; padding-right: 0; }
   .badge { font-size: 14px; top: -17px; padding-top: 2px; padding-bottom: 2px; }
-  #settings .volume { position: relative; width: 116px; margin: -34px 68px 8px auto; }
   #rules .rule-top p, #rules .moves { font-size: 14.5px; line-height: 1.2; }
   #rules .moves { gap: 2px 10px; margin: 6px 0; }
   #rules > p { margin: 4px 0; }

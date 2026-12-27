@@ -259,7 +259,9 @@ export function createBoard(root, handlers) {
   // Screen readers and switch controls click without touching.
   root.addEventListener('click', (e) => {
     const a = cells.indexOf(e.target.closest('.cell'));
-    if (a >= 0 && performance.now() - lastPointer > 700) handlers.tap(a);
+    if (a < 0 || performance.now() - lastPointer <= 700) return;
+    handlers.tap(a);
+    handlers.assist();
   });
   root.addEventListener('contextmenu', (e) => e.preventDefault());
 

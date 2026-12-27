@@ -247,15 +247,23 @@ function chooseReveal(kind) {
   return lastReveal;
 }
 
-let lastMark = 0;
+/**
+ * Marking. A swipe scratches softly and adds a small wooden knock per field that climbs
+ * the music's scale. Fields marked at the same moment follow each other, 45 ms apart.
+ */
+let markedAt = 0;
+let nextScratch = 0;
 let swipe = 0;
 function scratch(name) {
   const now = performance.now();
-  const gap = now - lastMark;
-  if (gap < 60) return; // a fast swipe should rustle, not rattle
-  swipe = gap < 220 ? swipe + 1 : 0;
-  lastMark = now;
-  play(name, { gain: 0.75 * Math.max(0.25, 0.8 ** swipe), semitones: vary(1.5) });
+  swipe = now - markedAt < 260 ? swipe + 1 : 0;
+  markedAt = now;
+  const at = Math.max(now, nextScratch);
+  if (at - now > 270) return; // more fields at once than the ear can follow
+  nextScratch = at + 45;
+  const delay = (at - now) / 1000;
+  play(name, { delay, gain: 0.75 * Math.max(0.35, 0.8 ** swipe), semitones: vary(1.5) });
+  if (swipe && !quick()) play('tap', { delay, gain: 0.45, semitones: CLIMB[Math.min(swipe, CLIMB.length - 1)] });
 }
 
 /** Good news on the win screen waits for the winning tune to finish. Several at once share one moment. */

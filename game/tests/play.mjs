@@ -30,6 +30,15 @@ await page.locator('#sail').tap();
 await ready();
 const lesson = generateLevel({ size: 6, difficulty: 'easy', seed: 'FIRST177' });
 await shot('2-lesson');
+const message = () => page.locator('#message').textContent();
+const spot = lesson.solution[5] + 30;
+await tap(spot);
+await page.waitForFunction(() => document.querySelector('#message').textContent.includes('the cross is wrong'));
+await tap(spot);
+assert.equal(await state(spot), '0');
+await dig(30 + ((lesson.solution[5] + 3) % 6));
+assert.match(await message(), /costs nothing/, 'a wrong dig in the lesson is explained');
+assert.equal(await page.locator('#lives .lost').count(), 0, 'and costs no coin');
 for (let i = 0; i < 40 && (await page.locator('.cell[data-state="2"]').count()) < 2; i++) {
   const framed = await page.locator('.cell').evaluateAll((all) => all.findIndex((c) => c.classList.contains('focus')));
   assert(framed >= 0, 'the lesson shows where to tap');
@@ -60,6 +69,17 @@ await page.waitForSelector('#home:not([hidden])');
 await shot('1b-home');
 assert.match(await page.locator('#sail').textContent(), /Gull Rock 2\/5/, 'the voyage goes on');
 assert.equal(await page.locator('#stops button:not(:disabled)').count(), 2);
+
+// Golden maps never hold the same find twice.
+assert(await page.evaluate(async () => {
+  const { drawTreasure } = await import('./js/treasures.js');
+  for (let map = 0; map < 200; map++) {
+    const kinds = [];
+    for (let i = 0; i < 7; i++) kinds.push(drawTreasure(kinds, {}, 'medium', true, true).kind);
+    if (new Set(kinds).size < 7) return false;
+  }
+  return true;
+}));
 
 const options = { size: 8, difficulty: 'medium', seed: 'PLAY1' };
 const level = generateLevel(options);

@@ -90,21 +90,22 @@ function cover(host) {
   input.className = COVER;
   input.tabIndex = -1;
   input.setAttribute('aria-hidden', 'true');
-  if (!host.matches('[role="grid"]')) {
-    // Pass the tap on once the switch has ticked. The host's own click also submits forms.
-    const target = host.matches('label') ? host.querySelector('input') : host;
-    input.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setTimeout(() => target.click());
-    });
-  }
+  // Pass the tap on once the switch has ticked. The host's own click also submits forms.
+  const target = host.matches('label') ? host.querySelector('input') : host;
+  input.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setTimeout(() => target.click());
+  });
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
   host.append(input);
 }
 
 function coverAll() {
   queued = false;
-  if (ticksOn) document.querySelectorAll('button, summary, label.switch, [role="grid"]').forEach(cover);
+  if (ticksOn) {
+    document.querySelectorAll('button, summary, label.switch').forEach(cover);
+    document.querySelectorAll('[role="grid"]').forEach(coverMap);
+  }
 }
 
 const watcher = new MutationObserver(() => {
@@ -113,10 +114,91 @@ const watcher = new MutationObserver(() => {
   requestAnimationFrame(coverAll);
 });
 
-/** While a finger swipes, turning the switch around under it can make it tick once per field. */
-function flipMapSwitch() {
-  const input = document.querySelector(`[role="grid"] > .${COVER}`);
-  if (input) input.style.direction = input.style.direction === 'rtl' ? 'ltr' : 'rtl';
+/* ---------- one tick per field while a finger swipes over the map (iPhone) ---------- */
+
+/**
+ * A finger resting on a switch drags its thumb. Safari ticks each time the thumb changes
+ * sides. So for every field we slide the whole invisible switch sideways under the finger:
+ * the finger is then on the other side of it, and the thumb has to follow.
+ * It is four maps wide, so that the swipe itself never crosses its middle.
+ * The idea and the sizes come from ios-haptics (MIT License, Copyright (c) 2025 tijn).
+ */
+const DRAG_READY = 225; // Safari ignores the first moments of a touch
+const MAX_OWED = 3;
+let touch = null; // { input, since, on, owed, flipped, up }
+
+function place(input, on) {
+  input.style.left = on ? '-286%' : '-14%';
+}
+
+function coverMap(map) {
+  if (map.querySelector(':scope > .haptic-map')) return;
+  const frame = document.createElement('div');
+  frame.className = 'haptic-map';
+  frame.setAttribute('aria-hidden', 'true');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('switch', '');
+  input.tabIndex = -1;
+  place(input, false);
+  input.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) {
+      touch = null; // two thumbs tap, they don't swipe
+      return;
+    }
+    touch = { input, since: performance.now(), on: input.checked, owed: 0, flipped: false, up: false };
+    place(input, touch.on);
+  }, { passive: true });
+  // The game has already marked the field here: pointermove comes before touchmove.
+  input.addEventListener('touchmove', payTick, { passive: true });
+  const end = () => {
+    const { flipped } = touch ?? {};
+    touch = null;
+    requestAnimationFrame(() => {
+      if (touch) return;
+      if (flipped) {
+        input.removeAttribute('switch'); // forget the drag
+        input.setAttribute('switch', '');
+      }
+      place(input, input.checked);
+    });
+  };
+  input.addEventListener('touchend', end, { passive: true });
+  input.addEventListener('touchcancel', end, { passive: true });
+  frame.append(input);
+  map.append(frame);
+}
+
+/** Safari can tick once per finger movement, so ticks still owed wait for the next one. */
+function payTick() {
+  if (!touch?.owed || performance.now() - touch.since < DRAG_READY) return;
+  touch.owed--;
+  touch.flipped = true;
+  touch.on = !touch.on;
+  place(touch.input, touch.on);
+  touch.input.getBoundingClientRect(); // makes the move count before Safari looks at this touch
+}
+
+if (support === 'limited') {
+  // Lifting the finger is a tap, which ticks by itself.
+  window.addEventListener('pointerup', () => touch && (touch.up = true), true);
+}
+
+/* ---------- one buzz per field on Android ---------- */
+
+const FIELD_BUZZ = 14;
+const FIELD_GAP = 26;
+let fieldsUntil = 0;
+
+/** A fast finger marks several fields at once. They buzz one after the other instead of as one. */
+function buzzField() {
+  const now = performance.now();
+  const step = FIELD_BUZZ + FIELD_GAP;
+  fieldsUntil = Math.min(Math.max(now, fieldsUntil) + step, now + 8 * step);
+  const fields = Math.max(1, Math.round((fieldsUntil - now) / step));
+  const pattern = Array.from({ length: fields }, () => [FIELD_BUZZ, FIELD_GAP]).flat().slice(0, -1);
+  navigator.vibrate(pattern);
+  return pattern;
 }
 
 /** Turns the iPhone ticks on or off. Does nothing on other devices. */
@@ -125,22 +207,22 @@ export function setTicks(on) {
   ticksOn = on;
   if (!on) {
     watcher.disconnect();
-    document.querySelectorAll(`.${COVER}`).forEach((input) => input.remove());
+    document.querySelectorAll(`.${COVER}, .haptic-map`).forEach((cover) => cover.remove());
+    touch = null;
     return;
   }
   if (!document.getElementById(`${COVER}-style`)) {
     const style = document.createElement('style');
     style.id = `${COVER}-style`;
     style.textContent = `.${COVER}{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important;padding:0!important;opacity:0!important;z-index:5;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
-[role="grid"]>.${COVER}{touch-action:none}
+.haptic-map{position:absolute;inset:0;overflow:hidden;overflow:clip;opacity:.01;z-index:5;pointer-events:none}
+.haptic-map input{position:absolute;top:0;width:400%;height:100%;margin:0;padding:0;direction:ltr;touch-action:none;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:disabled>.${COVER}{display:none}`;
     document.head.append(style);
   }
   coverAll();
   watcher.observe(document.body, { childList: true, subtree: true });
 }
-
-let lastLight = 0;
 
 let ticking = [];
 
@@ -152,11 +234,9 @@ export function vibrate(name, quick = false, detail = {}) {
   const entry = (quick ? QUICK : PATTERNS)[name];
   if (!entry || support === 'none') return null;
   if (name === 'mark' || name === 'unmark') {
-    // a swipe marks many fields: keep it to separate light ticks
-    const now = performance.now();
-    if (now - lastLight < 90) return null;
-    lastLight = now;
-    if (support === 'limited') flipMapSwitch();
+    if (support === 'full') return buzzField();
+    if (touch && !touch.up) touch.owed = Math.min(MAX_OWED, touch.owed + 1);
+    return entry;
   }
   const pattern = typeof entry === 'function' ? entry(detail) : entry;
   if (support === 'full') navigator.vibrate(pattern);
