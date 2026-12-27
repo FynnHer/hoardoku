@@ -10,6 +10,10 @@
   const ua = navigator.userAgent;
   const isIOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const isAndroid = /Android/.test(ua);
+  const isPhone = /iPhone|iPod/.test(ua) || (isAndroid && /Mobile/.test(ua));
+  // Browsers inside other apps usually cannot install. On iPhones those leave out "Safari" or add their own name.
+  const isInApp = /FBAN|FBAV|FB_IAB|Instagram|WhatsApp|musical_ly|BytedanceWebview|TikTok|Snapchat|Pinterest|LinkedInApp|GSA\//.test(ua) ||
+    (isIOS && !/Safari\//.test(ua)) || (isAndroid && /; wv\)/.test(ua));
   const isInstalled = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
   // The game is in English. Only the names of the phone's own menus follow the phone's language.
@@ -17,17 +21,20 @@
     ? { share: "Teilen", add: "Zum Home-Bildschirm", web: "Als Web-App öffnen", confirm: "Hinzufügen", create: "Installieren", home: "Zum Startbildschirm hinzufügen", install: "Installieren" }
     : { share: "Share", add: "Add to Home Screen", web: "Open as Web App", confirm: "Add", create: "Install and create shortcut", home: "Add to Home screen", install: "Install" };
   const IPHONE_STEPS = [
-    "Open this page in <b>Safari</b>.",
-    `Tap <b>${MENU.share}</b>. If you don’t see it, tap the <b>three dots</b> next to the address first.`,
+    /CriOS/.test(ua)
+      ? `Tap <b>${MENU.share}</b> in the address bar.`
+      : `Tap <b>${MENU.share}</b>. If you don’t see it, tap the <b>three dots</b> next to the address first.`,
     `Scroll down and tap <b>${MENU.add}</b>.`,
     `Leave <b>${MENU.web}</b> on if it is shown, then tap <b>${MENU.confirm}</b>.`,
   ];
   const ANDROID_STEPS = [
-    "Open this page in <b>Chrome</b>.",
     "Tap the <b>three dots</b> next to the address.",
     `Tap <b>${MENU.create}</b> or <b>${MENU.home}</b>.`,
     `Tap <b>${MENU.install}</b>.`,
   ];
+  if (!isIOS || isInApp || /FxiOS|EdgiOS|OPT\//.test(ua)) IPHONE_STEPS.unshift("Open this page in <b>Safari</b>.");
+  if (!isAndroid || isInApp || !/Chrome\//.test(ua) || /SamsungBrowser|EdgA|OPR\//.test(ua)) ANDROID_STEPS.unshift("Open this page in <b>Chrome</b>.");
+  const stepList = (list) => `<ol>${list.map((s) => `<li><span>${s}</span></li>`).join("")}</ol>`;
 
   // ---- Notices ---------------------------------------------------------------
   // They wait for the start screen, so nothing ever covers a map.
@@ -59,7 +66,7 @@
     if (!game) return;
     new MutationObserver(() => {
       showPending();
-      if (!inMap()) offerInstall();
+      if (!inMap()) welcome();
     }).observe(game, { attributeFilter: ["hidden"] });
   });
 
@@ -73,15 +80,14 @@
   }
 
   function showInstallHelp() {
-    const steps = (list) => `<ol>${list.map((s) => `<li><span>${s}</span></li>`).join("")}</ol>`;
     const both = !isIOS && !isAndroid;
     const sheet = document.createElement("dialog");
     sheet.className = "sheet pwa-sheet";
     sheet.setAttribute("aria-label", "Add the game to your home screen");
     sheet.innerHTML =
       `<h2 tabindex="-1" autofocus>On your home screen</h2><p>Opens full screen and works without internet.</p>` +
-      (isIOS || both ? `${both ? "<h3>iPhone</h3>" : ""}${steps(IPHONE_STEPS)}<small>The installed game starts with an empty hoard, separate from Safari. Save a copy of your progress first, then open it there under Settings.</small>` : "") +
-      (isAndroid || both ? `${both ? "<h3>Android</h3>" : ""}${steps(ANDROID_STEPS)}` : "") +
+      (isIOS || both ? `${both ? "<h3>iPhone</h3>" : ""}${stepList(IPHONE_STEPS)}<small>The installed game starts with an empty hoard, separate from Safari. Save a copy of your progress first, then open it there under Settings.</small>` : "") +
+      (isAndroid || both ? `${both ? "<h3>Android</h3>" : ""}${stepList(ANDROID_STEPS)}` : "") +
       (isIOS && document.querySelector("#open-copy") ? `<button type="button" class="plain">Save a copy first</button>` : "") +
       `<button type="button" class="primary">Got it</button>`;
     const copy = sheet.querySelector(".plain");
@@ -98,19 +104,79 @@
     const prompt = installPrompt;
     installPrompt = null; // The browser allows each prompt to be used once.
     await prompt.prompt();
+    if ((await prompt.userChoice)?.outcome === "accepted") document.querySelector(".pwa-welcome")?.close();
   }
 
-  // Offered once, to players who have come back for a third treasure map.
-  function offerInstall() {
-    if (isInstalled() || !(isIOS || isAndroid) || document.querySelector(".pwa-toast")) return;
+  // The first visit on a phone opens with a page about installing. Someone who comes for a friend's
+  // challenge plays first, because the link would not reach the installed app, and sees it afterwards.
+  function welcome() {
+    if (isInstalled() || !isPhone || inMap() || document.querySelector("dialog[open]")) return;
+    let hasProgress;
     try {
-      if (Number(localStorage.getItem("hoardoku.wins")) < 3 || localStorage.getItem("hoardoku.installOffered")) return;
-      localStorage.setItem("hoardoku.installOffered", "1");
+      if (localStorage.getItem("hoardoku.welcomed")) return;
+      localStorage.setItem("hoardoku.welcomed", "1");
+      hasProgress = Number(localStorage.getItem("hoardoku.wins")) > 0;
     } catch {
-      return; // Without storage the offer would come back every time.
+      return; // Without storage the page would come back every time.
     }
-    notice("Keep the game on your home screen?", "No thanks", "Install", install);
+    const page = document.createElement("dialog");
+    page.className = "pwa-welcome";
+    page.setAttribute("aria-label", "Install Hoardoku");
+    const close = () => page.close();
+
+    function fill() {
+      const browser = isIOS ? "Safari" : "Chrome";
+      const ready = Boolean(installPrompt);
+      const copyFirst = isIOS && !isInApp && hasProgress && document.querySelector("#open-copy");
+      const help = isInApp
+        ? `<p>This app’s own browser can’t install games. Open the page in <b>${browser}</b>: look for that choice in the menu, or copy the link and paste it there.</p>`
+        : ready ? "" : stepList(isIOS ? IPHONE_STEPS : ANDROID_STEPS);
+      page.innerHTML =
+        `<div class="pwa-welcome-top"><img src="${new URL("icons/icon-192.png", root)}" alt="" width="96" height="96">` +
+        `<h2 tabindex="-1" autofocus>Install Hoardoku</h2><p>Free, full screen, and it works without internet.</p></div>` +
+        (help ? `<div class="paper">${help}${copyFirst ? "<small>The installed game starts with an empty hoard. Save a copy of your progress to take it along.</small>" : ""}</div>` : "") +
+        `<div class="pwa-welcome-end">` +
+        (ready ? `<button type="button" class="primary" data-do="install">Install</button>` : "") +
+        (isInApp ? `<button type="button" class="primary" data-do="link">Copy link</button>` : "") +
+        (copyFirst ? `<button type="button" class="primary" data-do="copy">Save a copy first</button>` : "") +
+        `<button type="button" class="quiet" data-do="play">Play in the browser</button></div>`;
+    }
+    page.onclick = async (event) => {
+      const button = event.target.closest("[data-do]");
+      switch (button?.dataset.do) {
+        case "install": return install();
+        case "play": return close();
+        case "copy": close(); return document.querySelector("#open-copy").click();
+        case "link":
+          try {
+            await navigator.clipboard.writeText(root.href);
+            button.textContent = "Link copied";
+          } catch {
+            button.outerHTML = `<input class="pwa-link" readonly aria-label="Link to the game" value="${root.href}">`;
+            page.querySelector(".pwa-link").select();
+          }
+      }
+    };
+    page.onclose = () => page.remove();
+    // Android browsers often allow the install button only after a while.
+    addEventListener("beforeinstallprompt", () => page.open && fill());
+    addEventListener("appinstalled", close);
+    fill();
+    document.body.append(page);
+    page.showModal();
   }
+
+  // Right after the opening title.
+  document.addEventListener("DOMContentLoaded", () => {
+    if (/level=/.test(location.hash)) return;
+    const title = document.querySelector("#title-card");
+    if (!title) return welcome();
+    new MutationObserver((_, watch) => {
+      if (title.isConnected) return;
+      watch.disconnect();
+      welcome();
+    }).observe(title.parentNode, { childList: true });
+  });
 
   // The installed iPhone app starts empty, so the first time it offers to bring the progress along.
   document.addEventListener("DOMContentLoaded", () => {

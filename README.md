@@ -9,7 +9,7 @@
 | `app.config.json` | App name, home screen name and colours |
 | `src/icon.svg`, `icons/` | Original icon and the sizes made from it |
 | `splash/` | iPhone launch screens, one per screen size |
-| `src/pwa.js`, `src/pwa.css` | Install button and steps. A new version is taken at the start or on the way back to the app, otherwise a message offers it |
+| `src/pwa.js`, `src/pwa.css` | A page about installing on a phone's first visit (after the map when it was opened by a challenge link), the install button and its steps. A new version is taken at the start or on the way back to the app, otherwise a message offers it |
 | `src/sw.js` | Offline service worker |
 | `test/pwa.test.mjs` | Installability, offline and update checks |
 | `.github/workflows/pages.yml` | Publishes on every push to `main` |

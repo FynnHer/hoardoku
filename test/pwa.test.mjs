@@ -147,6 +147,38 @@ const names = await page.evaluate(() => caches.keys());
 check("only the current and the waiting version are kept, and other projects' caches", names.length === 3 && names.includes("another-project"), names.join());
 check("no page errors", errors.length === 0, errors.join("; "));
 
+// The page about installing on a phone's first visit. The user agents are imitated.
+const browser = await chromium.launch();
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ";
+const SAFARI = `${IPHONE}Version/26.1 Mobile/15E148 Safari/604.1`;
+async function visit(userAgent, hash = "", installed = false) {
+  const phone = await browser.newContext({ userAgent, viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, serviceWorkers: "block" });
+  if (installed) await phone.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+  const tab = await phone.newPage();
+  await tab.goto(url + hash);
+  await tab.waitForTimeout(2300);
+  return { phone, tab, text: () => tab.evaluate(() => document.querySelector(".pwa-welcome")?.innerText ?? "") };
+}
+{
+  const { phone, tab, text } = await visit(SAFARI);
+  check("the first visit on an iPhone shows how to install", /Add to Home Screen/.test(await text()), await text());
+  await tab.click(".pwa-welcome [data-do=play]");
+  await tab.reload();
+  await tab.waitForTimeout(2300);
+  check("the second visit goes straight to the game", (await text()) === "");
+  await phone.close();
+}
+for (const [name, args, wanted] of [
+  ["a browser inside another app is sent to Safari", [`${IPHONE}Mobile/15E148 Instagram 400.0.0`], /Copy link/],
+  ["a friend's challenge comes before the install page", [SAFARI, "#level=1-6-easy-K7QX2MP"], /^$/],
+  ["the installed app never shows the install page", [SAFARI, "", true], /^$/],
+]) {
+  const { phone, text } = await visit(...args);
+  check(name, wanted.test(await text()), await text());
+  await phone.close();
+}
+await browser.close();
+
 await context.close();
 server.close(); server.closeAllConnections();
 rmSync(tmp, { recursive: true, force: true });
