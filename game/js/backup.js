@@ -23,6 +23,7 @@ const SHAPES = {
   'hoardoku.runs': (v) => Array.isArray(v) && v.every((r) => Array.isArray(r) && r.length === 4 && /^\d+-[a-z-]+$/.test(r[1]) && [r[0], r[2], r[3]].every(isCount)),
   'hoardoku.hoard': (v) => isObject(v) && isCount(v.worth) && isObject(v.counts)
     && Object.values(v.counts).every((c) => isCount(c) || (Array.isArray(c) && c.every((n) => n === null || isCount(n)))),
+  'hoardoku.notebook': (v) => isObject(v) && isObject(v.chapters) && Object.values(v.chapters).every((c) => isObject(c) && allCounts(c)),
   'hoardoku.settings': isObject,
   'hoardoku.audio': isObject,
   'hoardoku.won': Array.isArray,
