@@ -29,7 +29,7 @@ cpSync(game, out, {
 });
 cpSync(join(here, "icons"), join(out, "icons"), { recursive: true });
 cpSync(join(here, "splash"), join(out, "splash"), { recursive: true });
-for (const f of ["pwa.js", "pwa.css"]) cpSync(join(here, "src", f), join(out, "pwa", f));
+for (const f of ["pwa.js", "pwa.css", ...(config.counter ? ["count.js"] : [])]) cpSync(join(here, "src", f), join(out, "pwa", f));
 
 const icon = (name, size, purpose) => ({ src: `icons/${name}.png`, sizes: `${size}x${size}`, type: "image/png", purpose });
 writeFileSync(
@@ -79,7 +79,7 @@ const tags = `
 ${splash}
   <link rel="stylesheet" href="pwa/pwa.css">
   <script src="pwa/pwa.js"></script>
-`;
+${config.counter ? `  <script src="pwa/count.js" data-counter="${escape(config.counter)}"></script>\n` : ""}`;
 if (!/<\/head>/i.test(html)) throw new Error("index.html needs a </head> tag");
 html = html.replace(/<\/head>/i, () => `${tags}</head>`);
 // The number of the publishing run, to tell versions apart on a phone

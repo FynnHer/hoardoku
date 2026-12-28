@@ -4,5 +4,6 @@
   "description": "Find the hidden treasure: one in every row, column and colour. New levels every time.",
   "backgroundColor": "#1c100a",
   "themeColor": "#1c100a",
-  "language": "en"
+  "language": "en",
+  "counter": "https://fynnher.goatcounter.com/count"
 }

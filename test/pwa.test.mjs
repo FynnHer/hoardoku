@@ -177,6 +177,43 @@ for (const [name, args, wanted] of [
   check(name, wanted.test(await text()), await text());
   await phone.close();
 }
+
+// The visitor counter. The live address is imitated and nothing reaches the real counter.
+for (const [name, hash, counter] of [
+  ["a visit is counted once under the game's path", "", "works"],
+  ["a challenge link does not reach the counter", "index.html#level=1-6-easy-K7QX2MP&t=83500", "works"],
+  ["the game starts when the counter is blocked", "", "blocked"],
+  ["the game starts when the counter never answers", "", "hangs"],
+]) {
+  const visitor = await browser.newContext({ serviceWorkers: "block" });
+  const hits = [], broken = [];
+  await visitor.route("**/*", async (route) => {
+    const to = new URL(route.request().url());
+    if (to.hostname === "example.com") {
+      const file = join(tmp, "v1", decodeURIComponent(to.pathname).slice("/hoardoku/".length) || "index.html");
+      return existsSync(file) ? route.fulfill({ body: readFileSync(file), contentType: TYPES[extname(file)] ?? "application/octet-stream" }) : route.fulfill({ status: 404 });
+    }
+    hits.push(to.href);
+    if (counter === "hangs") return;
+    if (counter === "blocked") return route.abort();
+    // Stands in for GoatCounter's script and reports what that would send.
+    return to.hostname === "gc.zgo.at"
+      ? route.fulfill({ contentType: "text/javascript", body: `new Image().src = document.querySelector("script[data-goatcounter]").dataset.goatcounter + "?p=" + encodeURIComponent(goatcounter.path) + "&r=" + encodeURIComponent(document.referrer)` })
+      : route.fulfill({ status: 200, body: "" });
+  });
+  const tab = await visitor.newPage();
+  tab.on("pageerror", (e) => broken.push(e.message));
+  await tab.goto("https://example.com/hoardoku/" + hash, { timeout: 15000 });
+  await tab.waitForSelector("#sail b:not(:empty)", { state: "attached" });
+  await tab.waitForTimeout(500);
+  const sent = hits.filter((h) => !h.startsWith("https://gc.zgo.at/"));
+  const right = counter === "works"
+    ? hits.length === 2 && sent.length === 1 && sent[0].startsWith(JSON.parse(readFileSync(join(here, "app.config.json"), "utf8")).counter) && new URL(sent[0]).searchParams.get("p") === "/hoardoku/" && !sent[0].includes("level")
+    : hits.length === 1;
+  check(name, right && broken.length === 0, [...hits, ...broken].join(" "));
+  await visitor.close();
+}
+check("test runs on localhost are not counted", !(await page.evaluate(() => "goatcounter" in window)));
 await browser.close();
 
 await context.close();
